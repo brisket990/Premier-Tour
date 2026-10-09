@@ -179,7 +179,7 @@ export function showMenu(scenarios) {
 
   // ---------- options d'ambiance (mémorisées) ----------
   const opts = {};
-  for (const k of ['bubbles', 'phones', 'sound', 'outside', 'cine', 'music']) {
+  for (const k of ['bubbles', 'phones', 'sound', 'outside', 'cine', 'music', 'rings', 'controls']) {
     const box = $(`opt-${k}`);
     const saved = store.get(`smur.opt.${k}`);
     box.checked = saved == null ? CONFIG.ambience.defaults[k] ?? true : saved === '1';
@@ -192,6 +192,9 @@ export function showMenu(scenarios) {
       opts[k].disabled = off;
       opts[k].closest('label').classList.toggle('off', off);
     }
+    const ringsOff = off || !opts.phones.checked;
+    opts.rings.disabled = ringsOff;
+    opts.rings.closest('label').classList.toggle('off', ringsOff);
     const volOff = off || !opts.music.checked;
     musicVol.disabled = volOff;
     musicVol.closest('label').classList.toggle('off', volOff);
@@ -202,6 +205,7 @@ export function showMenu(scenarios) {
   showVol();
   musicVol.addEventListener('input', () => { showVol(); store.set('smur.opt.musicVol', musicVol.value); });
   opts.music.addEventListener('change', () => syncSound());
+  opts.phones.addEventListener('change', () => syncSound());
   opts.sound.addEventListener('change', syncSound);
   syncSound();
   // enregistrées dès qu'on les change (pas besoin de lancer une partie)
@@ -350,6 +354,8 @@ export function showMenu(scenarios) {
     sound: opts.sound.checked,
     outside: opts.sound.checked && opts.outside.checked,
     cine: opts.cine.checked,
+    rings: opts.rings.checked,
+    controls: opts.controls.checked,
     music: opts.sound.checked && opts.music.checked,
     musicVol: Number(musicVol.value) / 100,
   });
