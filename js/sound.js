@@ -22,11 +22,16 @@ const SYNTH_PATTERNS = [
   [[880, 1], [740, 1], [880, 1], [988, 1], [1175, 3]],
 ];
 
-export function createSound() {
+export function createSound({ customRings = true } = {}) {
   let ctx = null;
   let master = null;
   let muted = false;
   const files = [];
+  let filesLoaded = false;
+  // voies séparées, réglables en jeu (menu du son, touche M)
+  const ch = { phones: true, custom: customRings, outside: true };
+  let ringBus = null, fileBus = null, outBus = null;
+  const busGain = () => ({ ring: ch.phones ? 1 : 0, file: ch.phones && ch.custom ? 1 : 0, out: ch.outside ? 1 : 0 });
 
   function ensure() {
     if (ctx) return ctx;
@@ -36,7 +41,11 @@ export function createSound() {
     master = ctx.createGain();
     master.gain.value = muted ? 0 : CONFIG.ambience.volume;
     master.connect(ctx.destination);
-    loadFiles();
+    const g = busGain();
+    ringBus = ctx.createGain(); ringBus.gain.value = g.ring; ringBus.connect(master);
+    fileBus = ctx.createGain(); fileBus.gain.value = g.file; fileBus.connect(master);
+    outBus = ctx.createGain(); outBus.gain.value = g.out; outBus.connect(master);
+    if (customRings) { filesLoaded = true; loadFiles(); }      // vos sonneries MP3 (désactivables dans ⚙ Options)
     return ctx;
   }
 
@@ -154,7 +163,7 @@ export function createSound() {
     if (!ensure() || ctx.state === 'closed') return null;
     const synthKinds = ['marimba', 'marimba', 'bell', 'digital', 'vibrate', 'synth'];
     if (!kind) {
-      kind = files.length && Math.random() < CONFIG.ambience.fileShare
+      kind = files.length && ch.custom && Math.random() < CONFIG.ambience.fileShare
         ? 'file'
         : synthKinds[Math.floor(Math.random() * synthKinds.length)];
     }
@@ -170,7 +179,8 @@ export function createSound() {
     const gain = ctx.createGain();
     const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     gain.gain.value = 0;
-    if (pan) gain.connect(pan).connect(master); else gain.connect(master);
+    const bus = kind === 'file' ? fileBus : ringBus;
+    if (pan) gain.connect(pan).connect(bus); else gain.connect(bus);
     let next = ctx.currentTime + 0.05;
     let stopped = false;
     return {
@@ -221,7 +231,7 @@ export function createSound() {
       osc.frequency.setValueAtTime(k % 2 ? 488 : 435, x);      // alternance deux tons
     }
     osc.connect(lp).connect(g);
-    if (p) { p.pan.value = pan; g.connect(p).connect(master); } else g.connect(master);
+    if (p) { p.pan.value = pan; g.connect(p).connect(outBus); } else g.connect(outBus);
     osc.start(t); osc.stop(t + durSec + 0.1);
   }
 
@@ -243,9 +253,9 @@ export function createSound() {
     g.gain.linearRampToValueAtTime(0, t + dur + 0.05);
     const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     src.connect(bp).connect(g);
-    if (p) { p.pan.value = pan; g.connect(p).connect(master); } else g.connect(master);
+    if (p) { p.pan.value = pan; g.connect(p).connect(outBus); } else g.connect(outBus);
     src.start(t); src.stop(t + dur + 0.1);
-    tone(master, t + dur + 0.08, 1300, 0.09, { type: 'sine', gain: level * 0.9 });   // bip de fin d'émission
+    tone(outBus, t + dur + 0.08, 1300, 0.09, { type: 'sine', gain: level * 0.9 });   // bip de fin d'émission
   }
 
   return {
@@ -262,5 +272,16 @@ export function createSound() {
       if (master) master.gain.setTargetAtTime(m ? 0 : CONFIG.ambience.volume, ctx.currentTime, 0.05);
     },
     available: () => !!(globalThis.AudioContext || globalThis.webkitAudioContext),
+    /** voie : 'phones' (toutes les sonneries), 'custom' (vos MP3), 'outside' (sirènes, radio) */
+    channel: (name) => ch[name],
+    setChannel(name, on) {
+      ch[name] = !!on;
+      if (name === 'custom' && on && ctx && !filesLoaded) { filesLoaded = true; loadFiles(); }
+      if (!ctx) return;
+      const g = busGain();
+      ringBus.gain.setTargetAtTime(g.ring, ctx.currentTime, 0.05);
+      fileBus.gain.setTargetAtTime(g.file, ctx.currentTime, 0.05);
+      outBus.gain.setTargetAtTime(g.out, ctx.currentTime, 0.05);
+    },
   };
 }

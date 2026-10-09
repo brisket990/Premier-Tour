@@ -125,7 +125,7 @@ export function createDebrief(state, { history } = {}) {
         </section>
         <section><h4>Évolution</h4>
           <p class="fb-out ${f.outcome.cls}">${esc(f.outcome.text)}</p>
-          ${c.mechanism ? `<p class="muted small">${esc(c.mechanism)} · ${esc(c.vent ?? '')} ${esc(c.circ ?? '')} ${esc(c.neuro ?? '')}</p>` : ''}
+          ${c.mechanism ? `<p class="muted small">${state.real ? '<b>Constantes réelles (masquées en mode réel) :</b> ' : `${esc(c.mechanism)} · `}${esc(c.vent ?? '')} ${esc(c.circ ?? '')} ${esc(c.neuro ?? '')}</p>` : ''}
         </section>
       </div>
     </details>`;
@@ -137,7 +137,7 @@ export function createDebrief(state, { history } = {}) {
     fb = analyzeAll(S);
     if (state.mpap) { filter = 'all'; body.innerHTML = mpapHead(d); }
     else body.innerHTML = `
-      <p class="muted">${state.player?.name ? `<b style="color:var(--text)">${esc(state.player.name)}</b> · ` : ''}${esc(state.scenario?.name ?? '')}${state.scenario?.random ? ' (hasard total)' : ''} · ${state.count ?? d.total} victimes · exercice arrêté à T+${formatTime(state.clock.elapsedMs)}</p>
+      <p class="muted">${state.player?.name ? `<b style="color:var(--text)">${esc(state.player.name)}</b> · ` : ''}${esc(state.scenario?.name ?? '')}${state.scenario?.random ? ' (hasard total)' : ''}${state.real ? ' · <span class="real-tag">mode réel</span>' : ''} · ${state.count ?? d.total} victimes · exercice arrêté à T+${formatTime(state.clock.elapsedMs)}</p>
       ${state.endReason ? `<p class="end-reason">✓ ${esc(state.endReason)}</p>` : ''}
       <p class="replay">Pour rejouer exactement cette partie (mêmes victimes, mêmes emplacements) : saisir <b>${state.gameNumber}</b> dans « N° de partie » du menu.</p>
       <div class="kpis">
@@ -157,7 +157,7 @@ export function createDebrief(state, { history } = {}) {
         ${d.byOthers ? kpi(d.byOthers, 'gestes réalisés par les renforts et les pompiers') : ''}
         ${kpi(d.badCares.length, 'gestes non indiqués / excessifs', d.badCares.length ? 'bad' : '')}
       </div>
-
+      ${teamTable()}
       ${tools()}`;
     if (!document.getElementById('fb-search')) return;     // MPAP : aucune fiche regardée
     body.querySelectorAll('.fb-filters button').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; renderList(); }));
@@ -165,11 +165,23 @@ export function createDebrief(state, { history } = {}) {
     renderList();
   }
 
+  // multijoueur : ce qu'a fait chaque intervenant
+  function teamTable() {
+    const team = state.mpTeam?.();
+    if (!team?.length) return '';
+    const R = { med: 'Médecin', ide: 'Infirmier', amb: 'Ambulancier' };
+    const changes = state.victims.filter((v) => new Set(v.triageHistory.filter((h) => h.who).map((h) => h.who)).size > 1);
+    return `<h3 class="mp-db-title">Équipe</h3>
+      <table class="mp-db"><thead><tr><th>Intervenant</th><th>Fiches lues</th><th>Tris</th><th>Gestes</th><th>Matériel donné</th><th>Refus</th><th>Distance</th></tr></thead>
+      <tbody>${team.map((p) => `<tr><td><b>${esc(p.name)}</b> <span class="muted">${R[p.role] ?? ''}</span></td><td>${p.seen}</td><td>${p.triage}</td><td>${p.care}</td><td>${p.given}</td><td>${p.refused}</td><td>${p.m} m</td></tr>`).join('')}</tbody></table>
+      ${changes.length ? `<p class="muted small">Tris modifiés par un autre intervenant : ${changes.map((v) => `<b>${v.id}</b> (${v.triageHistory.filter((h) => h.who).map((h) => `${esc(h.who)} → ${h.category === 'RED' ? 'UA' : h.category === 'YELLOW' ? 'UR' : h.category === 'GREEN' ? 'impliqué' : 'UD'}`).join(', ')})`).join(' · ')}</p>` : ''}`;
+  }
+
   // MPAP : pas de chrono ni de délais ; uniquement les fiches regardées
   function mpapHead(d) {
     const pma = d.pma;
     return `
-      <p class="muted">${esc(state.scenario?.name ?? '')} · <b style="color:var(--text)">${d.total} fiche${d.total > 1 ? 's' : ''} regardée${d.total > 1 ? 's' : ''}</b> sur ${state.victims.length} · le bilan ne porte que sur ces fiches</p>
+      <p class="muted">${esc(state.scenario?.name ?? '')}${state.real ? ' · <span class="real-tag">mode réel</span>' : ''} · <b style="color:var(--text)">${d.total} fiche${d.total > 1 ? 's' : ''} regardée${d.total > 1 ? 's' : ''}</b> sur ${state.victims.length} · le bilan ne porte que sur ces fiches</p>
       ${d.total ? `<div class="kpis">
         ${kpi(`${d.triaged}/${d.total}`, 'fiches triées')}
         ${kpi(d.exact + d.accepted, `tris justes (${d.accepted} défendables)`, 'good')}

@@ -1,3 +1,4 @@
+import { playVoice } from './voice.js';
 // ============================================================
 //  Briefing de lancement : message de situation du scénario
 // ============================================================
@@ -39,7 +40,7 @@ export function fillBriefing(scenario, { count, stock, player }) {
 }
 
 /** Affiche le briefing ; résout quand l'équipe est engagée. */
-export function showBriefing(content, { onEngage } = {}) {
+export function showBriefing(content, { onEngage, voiceUrl = null, paper = false, music = null } = {}) {
   const $ = (id) => document.getElementById(id);
   const box = $('briefing');
   const text = $('briefing-text');
@@ -55,6 +56,7 @@ export function showBriefing(content, { onEngage } = {}) {
   orders.hidden = true;
   text.innerHTML = '';
   const tabs = setupBriefingTabs();
+  box.classList.toggle('paper', !!paper);
   box.hidden = false;
   go.focus();
 
@@ -95,14 +97,26 @@ export function showBriefing(content, { onEngage } = {}) {
   // ---------- lecture à voix haute ----------
   const synth = globalThis.speechSynthesis;
   const canSpeak = CONFIG.briefing.voice && synth && typeof SpeechSynthesisUtterance !== 'undefined';
-  voiceBtn.hidden = !canSpeak;
+  voiceBtn.hidden = !canSpeak && !voiceUrl;
   let speaking = false;
+  let rec = null;                       // votre enregistrement (MP3) en cours
   function stopVoice() {
     if (canSpeak) synth.cancel();
+    rec?.stop(); rec = null;
+    if (speaking) music?.unduck();
     speaking = false;
     voiceBtn.textContent = '🔊 Écouter';
   }
-  if (canSpeak) {
+  if (voiceUrl) {
+    voiceBtn.onclick = () => {
+      if (speaking) return stopVoice();
+      finish();
+      music?.duck();
+      rec = playVoice(voiceUrl, { onEnd: stopVoice });
+      speaking = true;
+      voiceBtn.textContent = '■ Arrêter la lecture';
+    };
+  } else if (canSpeak) {
     voiceBtn.onclick = () => {
       if (speaking) return stopVoice();
       finish();
@@ -113,6 +127,7 @@ export function showBriefing(content, { onEngage } = {}) {
       if (fr) u.voice = fr;
       u.onend = u.onerror = stopVoice;
       synth.cancel();
+      music?.duck();
       synth.speak(u);
       speaking = true;
       voiceBtn.textContent = '■ Arrêter la lecture';
@@ -124,6 +139,7 @@ export function showBriefing(content, { onEngage } = {}) {
       onEngage?.();   // dans le clic : les navigateurs n'autorisent le son qu'après un geste
       finish();
       stopVoice();
+      music?.stop(1500);
       box.hidden = true;
       resolve();
     };
