@@ -32,8 +32,6 @@ import { createPompiers } from './pompiers.js';
 import { createIntro } from './intro.js';
 import { primeCinematic, playCinematic, musicCtl } from './cinematique.js';
 import { createMusic } from './musique.js';
-import { showControls } from './controls.js';
-import { createMixer } from './mixer.js';
 import { setReal, realizeVictim } from './realmode.js';
 import { createHost, createPlayer, ROLES, drawLook } from './multi.js';
 import { setupScrollHints } from './scrollhint.js';
@@ -307,38 +305,7 @@ async function boot() {
   const hud = createHud();
   const checkScroll = setupScrollHints();
   const debrief = createDebrief(state, { history });
-  // bilan en cours de partie : avertissement (il dévoile les réponses)
-  let debriefOk = false;
-  function askDebrief() {
-    if (MPAP || HOST || state.over || debriefOk) return debrief.open();
-    let w = $('db-warn');
-    if (!w) {
-      w = document.createElement('div');
-      w.id = 'db-warn'; w.className = 'dbw';
-      w.innerHTML = `<div class="dbw-card" role="alertdialog" aria-modal="true" aria-labelledby="dbw-t">
-        <h2 id="dbw-t">⚠ Bilan en cours de partie</h2>
-        <p>SMUR-Tri est une <b>simulation d'entraînement</b>. Le bilan affiche <b>les réponses</b> : tri attendu, gestes indiqués, évolution de chaque victime.</p>
-        <p>Le consulter pendant l'exercice fausse vos décisions et <b>gâche grandement l'expérience</b> : on n'apprend plus à trier, on recopie. Le chrono continue de tourner.</p>
-        <p class="muted small">Conseil : terminez l'exercice, le bilan s'ouvre tout seul à la fin.</p>
-        <label class="dbw-ok"><input type="checkbox" /> Ne plus me prévenir pendant cette partie</label>
-        <div class="dbw-btns"><button type="button" class="dbw-back">Revenir au jeu</button><button type="button" class="dbw-go">Afficher quand même</button></div>
-      </div>`;
-      document.body.appendChild(w);
-      const close = () => { w.hidden = true; };
-      w.querySelector('.dbw-back').addEventListener('click', close);
-      w.addEventListener('pointerdown', (e) => { if (e.target === w) close(); });
-      w.querySelector('.dbw-go').addEventListener('click', () => {
-        if (w.querySelector('.dbw-ok input').checked) debriefOk = true;
-        close();
-        logEvent(state, 'debrief-early', {});
-        debrief.open();
-      });
-      w.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
-    }
-    w.hidden = false;
-    w.querySelector('.dbw-back').focus();
-  }
-  $('hud-debrief').addEventListener('click', () => askDebrief());
+  $('hud-debrief').addEventListener('click', () => debrief.open());
   const modal = createModal({
     // MPAP : état de la victime à T+n minutes (sans prise en charge ; un geste qui stabilise arrête l'évolution)
     onEvoAt: (v, min) => {
@@ -761,7 +728,7 @@ async function boot() {
       return;
     }
     if (modal.isOpen() || debrief.isOpen() || help.isOpen() || history.isOpen() || state.over || !$('briefing').hidden) return;
-    if ((e.key === 'b' || e.key === 'B') && authorized && ($('db-warn')?.hidden ?? true)) askDebrief();
+    if ((e.key === 'b' || e.key === 'B') && authorized) debrief.open();
     if (e.key === 'c' || e.key === 'C') { camera.x = team.team.x; camera.y = team.team.y; camera.clamp(); }
     // N : nouvelle partie avec une nouvelle disposition
     if (e.key === 'n' || e.key === 'N') newGame();
@@ -777,14 +744,11 @@ async function boot() {
   $('debrief-new').addEventListener('click', newGame);
 
   // Ambiance : bulles et téléphones (options du menu)
-  const sound = createSound({ customRings: choice.ambience.rings !== false });
+  const sound = createSound();
   if (authorized) window.sim.sound = sound;
   // téléphones : sonnerie seulement si les sons sont activés
   amb = createAmbience(state, camera, sound, { ...choice.ambience, sound: choice.ambience.sound && choice.ambience.phones, mouse });
   if (authorized) window.sim.amb = amb;
-  // menu du son (touche M) : tout, téléphones, sonneries MP3, sirènes, musique
-  const mixer = createMixer({ sound, music, available: { phones: choice.ambience.sound && choice.ambience.phones, outside: choice.ambience.outside, music: choice.ambience.music && !MPAP } });
-  if (authorized) window.sim.mixer = mixer;
   // sirènes avant chaque arrivée (équipes de brancardage, VL LOG avec SMUR) + radio
   const arrivals = [
     ...[...new Set((scenario.evacuation?.teams ?? []).map((g) => g.atMin))].map((m) => ({ atMs: m * 60000 })),
@@ -834,8 +798,7 @@ async function boot() {
   if (PLAYER) renderer.addOverlay((ctx) => mpPlayer.draw(ctx, camera, performance.now()));
   renderer.addOverlay((ctx) => amb.draw(ctx));
   addEventListener('keydown', (e) => {
-    if ((e.key === 'm' || e.key === 'M') && !(e.target.closest?.('input, textarea') && !e.target.closest('.mix'))) mixer.toggle();
-    else if (e.key === 'Escape' && mixer.isOpen()) mixer.close();
+    if ((e.key === 'm' || e.key === 'M') && !e.target.closest?.('input')) { sound.setMuted(!sound.muted); music.setMuted(sound.muted); }
   });
 
   // 10. Boucle principale
@@ -946,8 +909,6 @@ async function boot() {
   });
   clearTimeout(mpWait);
   document.querySelector('.mp-ready')?.remove();
-  // rappel souris / clavier (zoom !) avant le départ ; pas pour l'écran du formateur
-  if (choice.ambience.controls !== false && !HOST) await showControls({ mpap: MPAP });
   if (PLAYER) {
     // prêt : on attend le départ donné par le formateur
     mpSend({ t: 'ready' });
