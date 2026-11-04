@@ -12,7 +12,7 @@
 import { logEvent } from './state.js';
 import { expectedTriage } from './evolution.js';
 
-const LOWER_BODY = /cuisse|jambe|genou|pied|mollet|cheville|bassin|fémor|abdom|racine/i;
+const LOWER_BODY = /cuisse|jambe|genou|pied|mollet|cheville|bassin|fémor|fémur|tibia|abdom|racine/i;
 
 /** La victime peut-elle rejoindre le PMA à pied ? { ok, reason } */
 export function canWalk(v) {
@@ -54,14 +54,19 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
   };
   const loadMs = (E.loadSec ?? 70) * 1000;
   const unloadMs = (E.unloadSec ?? 30) * 1000;
-  // Fatigue : chaque brancardage effectué allonge les suivants (plafonné)
-  const fatigueOf = (tm) => Math.min(E.fatigueMax ?? 0.6, (E.fatiguePerTrip ?? 0.12) * tm.trips);
+  // Fatigue : chaque brancardage effectué allonge les suivants (plafonné) ;
+  //  une équipe au repos récupère (un brancardage « effacé » toutes les restMinPerTrip minutes).
+  const fatigueOf = (tm) => Math.min(E.fatigueMax ?? 0.6, (E.fatiguePerTrip ?? 0.12) * (tm.load ?? tm.trips));
+  const restMs = (E.restMinPerTrip ?? 5) * 60000;
+  // Répartition : on préfère une équipe plus reposée, quitte à perdre un peu de temps
+  //  (restBiasSec = secondes « payées » pour une équipe au repos plutôt qu'une équipe épuisée).
+  const restBiasMs = (E.restBiasSec ?? 90) * 1000;
 
   // équipes : toutes connues d'avance, disponibles à leur heure d'arrivée
   const counters = {};
   const teams = (E.teams ?? []).flatMap((g) => Array.from({ length: g.count }, () => {
     counters[g.prefix] = (counters[g.prefix] ?? 0) + 1;
-    return { id: `${g.prefix} ${counters[g.prefix]}`, org: g.org, color: g.color ?? '#e53935', arriveAt: g.atMin * 60000, job: null, x: pma.x, y: pma.y, trips: 0, items: g.items ?? null };
+    return { id: `${g.prefix} ${counters[g.prefix]}`, org: g.org, color: g.color ?? '#e53935', arriveAt: g.atMin * 60000, job: null, x: pma.x, y: pma.y, trips: 0, load: 0, lastT: null, items: g.items ?? null };
   }));
   const queue = [];     // victimes en attente de brancardage (ordre des demandes)
   state.evac = { teams, queue, pma, cri };
@@ -76,7 +81,7 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
 
   function precheck(v) {
     const e = ensure(v);
-    if (!v.assignedTriage) return 'Triez la victime avant de l\'évacuer.';
+    if (!v.assignedTriage) return '⚠ Victime non triée : choisissez UD, UA, UR ou Impliqué sur la fiche avant de l\'évacuer.';
     if (e.state !== 'none') return 'Évacuation déjà engagée.';
     return null;
   }
@@ -120,6 +125,15 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     return v ?? null;
   }
   const activeTeams = () => teams.filter((tm) => now() >= tm.arriveAt);
+  const isFree = (tm) => !tm.job || tm.job.ret;          // libre, ou en train de rentrer au PMA à vide
+
+  /** Durée estimée de la mission pour cette équipe (fatigue comprise) + préférence pour les équipes reposées */
+  function score(tm, v) {
+    const f = 1 + fatigueOf(tm);
+    const mission = (travelMs(tm.x, tm.y, v.x, v.y, speed.empty) + loadMs + travelMs(v.x, v.y, pma.x, pma.y, speed.stretcher) + unloadMs) * f;
+    return mission + restBiasMs * (fatigueOf(tm) / (E.fatigueMax ?? 0.6)) + tm.trips * 1000;
+  }
+  const bestTeam = (list, v) => list.reduce((b, tm) => (!b || score(tm, v) < score(b, v) ? tm : b), null);
 
   function startJob(tm, v, fx = pma.x, fy = pma.y) {
     const t = now();
@@ -174,8 +188,8 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
       list = notStarted();
     }
     // pas d'équipe libre : on détourne l'équipe la plus proche encore en route vers une victime non prioritaire
-    if (!done && v.evac.state === 'queued' && !activeTeams().some((tm) => !tm.job)) {
-      const cand = activeTeams().filter((tm) => tm.job && t < tm.job.at && !tm.job.v.evac.priority)
+    if (!done && v.evac.state === 'queued' && !activeTeams().some(isFree)) {
+      const cand = activeTeams().filter((tm) => tm.job && !tm.job.ret && t < tm.job.at && !tm.job.v.evac.priority)
         .sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0];
       if (cand) divert(cand, ' (remise dans la file)');
       else if (activeTeams().length) msg += ' Aucune équipe ne peut être détournée : première équipe libérée.';
@@ -195,13 +209,49 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     return { ok: true, message: 'Victime envoyée au PMA.' };
   }
 
+  /** Correction d'un mauvais clic : annule la demande tant que la victime n'est pas partie */
   function cancel(v) {
-    const i = queue.indexOf(v);
-    if (i < 0) return { ok: false, message: 'Aucune demande en attente.' };
-    queue.splice(i, 1);
-    v.evac = { state: 'none' };
-    logEvent(state, 'evac-cancel', { id: v.id });
-    return { ok: true, message: 'Demande de brancardage annulée.' };
+    const e = ensure(v);
+    const t = now();
+    if (e.state === 'queued') {
+      const i = queue.indexOf(v);
+      if (i >= 0) queue.splice(i, 1);
+      v.evac = { state: 'none' };
+      logEvent(state, 'evac-cancel', { id: v.id, was: 'queued' });
+      return { ok: true, message: 'Demande de brancardage annulée.' };
+    }
+    if (e.state === 'pickup') {
+      const tm = teams.find((x) => x.job?.v === v);
+      if (tm && t >= tm.job.at) return { ok: false, message: 'L\'équipe est déjà auprès de la victime : trop tard pour annuler.' };
+      if (tm) goHome(tm);
+      v.evac = { state: 'none' };
+      logEvent(state, 'evac-cancel', { id: v.id, was: 'pickup', team: tm?.id ?? null });
+      return { ok: true, message: `Brancardage annulé${tm ? ` : ${tm.id} fait demi-tour` : ''}.` };
+    }
+    if (e.state === 'walking') {
+      if (e.from) { v.x = e.from.x; v.y = e.from.y; }
+      v.evac = { state: 'none' };
+      logEvent(state, 'evac-cancel', { id: v.id, was: 'walking' });
+      return { ok: true, message: 'Victime rappelée : elle reste sur place.' };
+    }
+    if (e.state === 'loading' || e.state === 'transport') return { ok: false, message: 'Brancardage déjà en cours : impossible d\'annuler.' };
+    if (e.state === 'pma') return { ok: false, message: 'Déjà arrivée : impossible d\'annuler.' };
+    return { ok: false, message: 'Aucune évacuation à annuler.' };
+  }
+
+  /** Retire la priorité (mauvais clic) : la victime reste dans la file, à son rang normal */
+  function unprioritize(v) {
+    const e = ensure(v);
+    if (!e.priority) return { ok: false, message: 'Pas de priorité à retirer.' };
+    e.priority = null;
+    logEvent(state, 'evac-priority-off', { id: v.id });
+    return { ok: true, message: 'Priorité retirée : brancardage normal.' };
+  }
+
+  /** Équipe libérée loin du PMA : elle y retourne à vide (et reste disponible en route) */
+  function goHome(tm) {
+    const t = now();
+    tm.job = { ret: true, t0: t, fx: tm.x, fy: tm.y, at: t + travelMs(tm.x, tm.y, pma.x, pma.y, speed.empty), fatigue: fatigueOf(tm) };
   }
 
   function arrive(v, t) {
@@ -233,6 +283,9 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     // équipes de brancardage
     for (const tm of teams) {
       if (t < tm.arriveAt) continue;
+      // récupération au repos (au PMA ou en rentrant à vide)
+      if (tm.lastT != null && isFree(tm)) tm.load = Math.max(0, (tm.load ?? 0) - (t - tm.lastT) / restMs);
+      tm.lastT = t;
       if (tm.items && !tm.supplied) {        // matériel apporté par l'équipe (ex. oxygène des pompiers) → sac commun
         tm.supplied = true;
         state.inventoryEver ??= {};
@@ -244,11 +297,10 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
         onSupply?.(tm);
       }
       const j = tm.job;
-      if (!j) {
-        // priorités d'abord, puis ordre des demandes
-        const v = nextInQueue();
-        if (!v) continue;
-        startJob(tm, v);
+      if (!j) continue;
+      if (j.ret) {                                       // retour à vide vers le PMA
+        if (t >= j.at) { tm.x = pma.x; tm.y = pma.y; tm.job = null; }
+        else { const k = (t - j.t0) / (j.at - j.t0); tm.x = j.fx + (pma.x - j.fx) * k; tm.y = j.fy + (pma.y - j.fy) * k; }
         continue;
       }
       const v = j.v;
@@ -267,8 +319,19 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
         if (v.evac.state !== 'pma') arrive(v, j.atPMA);
         tm.x = pma.x; tm.y = pma.y;
       } else {
-        tm.job = null; tm.trips++;
+        tm.job = null; tm.trips++; tm.load = (tm.load ?? 0) + 1;
       }
+    }
+
+    // attribution : priorités d'abord, puis ordre des demandes ; pour chaque victime,
+    //  l'équipe libre la mieux placée en tenant compte de la fatigue (rotation des équipes)
+    let free = teams.filter((tm) => t >= tm.arriveAt && isFree(tm));
+    while (free.length) {
+      const v = nextInQueue();
+      if (!v) break;
+      const tm = bestTeam(free, v);
+      free = free.filter((x) => x !== tm);
+      startJob(tm, v, tm.x, tm.y);
     }
   }
 
@@ -279,8 +342,8 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     const next = teams.filter((tm) => t < tm.arriveAt).sort((a, b) => a.arriveAt - b.arriveAt)[0];
     const at = state.victims.filter((v) => v.evac?.state === 'pma');
     return {
-      free: active.filter((tm) => !tm.job).length,
-      busy: active.filter((tm) => tm.job).length,
+      free: active.filter(isFree).length,
+      busy: active.filter((tm) => !isFree(tm)).length,
       next: next ? { org: next.org, count: teams.filter((x) => x.arriveAt === next.arriveAt).length, inMs: next.arriveAt - t } : null,
       queued: queue.filter((v) => v.evac?.state === 'queued').length,
       moving: state.victims.filter((v) => ['walking', 'pickup', 'loading', 'transport'].includes(v.evac?.state)).length,
@@ -347,20 +410,10 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
       ctx.restore();
     }
 
-    // victimes en attente de brancardage : sablier
-    for (const v of queue) {
-      if (v.evac?.state !== 'queued') continue;
-      const [x, y] = camera.worldToScreen(v.x, v.y);
-      ctx.save();
-      ctx.font = '16px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(v.evac.priority ? '⚡⏳' : '⏳', x + v.w * camera.zoom * 0.5 + 6, y - v.h * camera.zoom * 0.35);
-      ctx.restore();
-    }
-
     // équipes en mission
     for (const tm of teams) {
       if (!tm.job || t < tm.arriveAt) continue;
+      if (tm.job.ret && t >= tm.job.at) continue;
       const [x, y] = camera.worldToScreen(tm.x, tm.y);
       ctx.save();
       ctx.fillStyle = tm.color;
@@ -385,7 +438,60 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     }
   }
 
-  return { walk, requestStretcher, prioritize, sendToPMA, cancel, update, summary, statusText, draw, pma, cri };
+  /** Étiquettes des demandes de brancardage (dessinées en dernier, par-dessus tout) */
+  function drawBadges(ctx, camera) {
+    const t = now();
+    // demandes de brancardage : étiquette au-dessus de la carte
+    //  rouge = prioritaire, ambre = normale ; n° = rang dans la file ; « → VSAV 2 » = équipe en route
+    const waiting = queue.filter((x) => x.evac?.state === 'queued').sort(byOrder);
+    for (const v of state.victims) {
+      const e = v.evac;
+      if (e?.mode !== 'stretcher' || !['queued', 'pickup', 'loading'].includes(e.state)) continue;
+      const [x, y] = camera.worldToScreen(v.x, v.y);
+      const prio = !!e.priority;
+      const txt = e.state === 'queued'
+        ? `${prio ? 'PRIO ' : ''}${waiting.indexOf(v) + 1}`
+        : e.state === 'pickup' ? `→ ${e.team ?? ''}` : (e.team ?? '');
+      ctx.save();
+      ctx.font = '800 11px system-ui, sans-serif';
+      const tw = ctx.measureText(txt).width;
+      const w = tw + 32, h = 18;
+      const bx = x - w / 2, by = y - v.h * camera.zoom * 0.5 - h - 6;
+      const bg = prio ? '#d32f2f' : '#ffb300';
+      const fg = prio ? '#fff' : '#1a1a1a';
+      if (prio && e.state === 'queued') {             // halo pulsé : priorité en attente
+        ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t / 220);
+        ctx.fillStyle = '#ff5252';
+        roundRect(ctx, bx - 3, by - 3, w + 6, h + 6, 11); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = e.state === 'queued' ? bg : '#263238';
+      ctx.strokeStyle = e.state === 'queued' ? '#111' : bg;
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx, by, w, h, 9); ctx.fill(); ctx.stroke();
+      // pictogramme brancard
+      const ic = e.state === 'queued' ? fg : bg;
+      ctx.fillStyle = ic; ctx.strokeStyle = ic; ctx.lineWidth = 1.6;
+      ctx.fillRect(bx + 6, by + 7, 15, 3.5);
+      ctx.beginPath(); ctx.moveTo(bx + 4, by + 8.7); ctx.lineTo(bx + 23, by + 8.7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(bx + 9, by + 13.5, 1.6, 0, Math.PI * 2); ctx.arc(bx + 18, by + 13.5, 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = e.state === 'queued' ? fg : '#fff';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, bx + 26, by + h / 2 + 0.5);
+      ctx.restore();
+    }
+
+  }
+
+  /** Rang dans la file / priorités disponibles (pour les équipes SMUR de renfort) */
+  function canPrioritize() {
+    const t = now();
+    const pending = state.victims.filter((x) => x.evac?.priority && (x.evac.state === 'queued'
+      || (x.evac.state === 'pickup' && t < (teams.find((tm) => tm.job?.v === x)?.job.at ?? 0)))).length;
+    return pending < Math.max(1, activeTeams().length);
+  }
+
+  return { walk, requestStretcher, prioritize, unprioritize, canPrioritize, sendToPMA, cancel, update, summary, statusText, draw, drawBadges, pma, cri };
 }
 
 function roundRect(ctx, x, y, w, h, r) {

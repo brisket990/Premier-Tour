@@ -12,6 +12,7 @@ import { applyCare, expectedTriage } from './evolution.js';
 import { logEvent } from './state.js';
 import { createOrderPicker } from './orders.js';
 import { CONFIG } from './config.js';
+import { startMeasure, durationMs } from './vitals.js';
 
 const DEFAULTS = {
   enabled: true,
@@ -169,6 +170,10 @@ export function createPompiers(state, scenario, plan, { playerTeam, onSignal, on
       // position d'attente
       const pos = acts.filter(([a, e]) => CONFIG.items[a]?.group === 'position' && e.type === 'slow')[0];
       if (pos && v.position !== pos[0] && care(tm, v, pos[0])) dur += 10_000;
+      // bilan chiffré (saturomètre, tensiomètre) : relevé inscrit sur la fiche à la fin de la mesure
+      for (const k of C.vitals ?? ['fc', 'spo2', 'pa']) {
+        if (startMeasure(state, v, k, { by: tm.id }, true).ok) dur = Math.max(dur, durationMs(k));
+      }
       // signalement des urgences absolues au SMUR
       if (exp === 'RED' && !v.spFlag) {
         v.spFlag = { by: tm.id, t: now() };

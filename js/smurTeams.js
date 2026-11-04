@@ -13,6 +13,7 @@ import { applyCare, judgeTriage, expectedTriage } from './evolution.js';
 import { CONFIG } from './config.js';
 import { createOrderPicker } from './orders.js';
 import { canWalk } from './evacuation.js';
+import { startMeasure, durationMs } from './vitals.js';
 
 export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}) {
   const C = { speedMps: 1.3, examineSec: 40, careSec: 30, doCare: true, requestEvac: true, walkEvac: true, ...(scenario.smurTeams ?? {}) };
@@ -83,6 +84,10 @@ export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}
     assignTriage(state, v.id, cat, judgeTriage, expectedTriage, tm.id);
     tm.triaged++;
     let dur = C.examineSec * 1000;
+    // constantes (pouls, FR, SpO2, TA) : relevées pendant l'examen, inscrites sur la fiche
+    if (v.status !== 'DEAD' && cat !== 'BLACK') {
+      for (const k of C.vitals ?? ['fc', 'fr', 'spo2', 'pa']) if (startMeasure(state, v, k, { by: tm.id }, true).ok) dur = Math.max(dur, durationMs(k));
+    }
     // geste vital indiqué, si le sac commun le permet
     if (C.doCare && cat === 'RED' && !v.evo.frozen) {
       const key = Object.entries(v.actions ?? {}).find(([a, e]) => e.type === 'stop' && (state.inventory[a] ?? 0) > 0 && !(v.care[a] >= (e.count ?? 1)));
@@ -99,10 +104,16 @@ export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}
       const pos = Object.entries(v.actions ?? {}).find(([a, e]) => CONFIG.items[a]?.group === 'position' && e.type === 'slow');
       if (pos && v.position !== pos[0] && applyCare(state, v, pos[0]).ok) { v.careLog.at(-1).by = tm.id; tm.cares++; }
     }
-    // demande d'évacuation : brancardage pour les UA, à pied pour ceux qui peuvent marcher
-    if (evac && v.status !== 'DEAD' && (v.evac?.state ?? 'none') === 'none') {
-      if (C.requestEvac && cat === 'RED') { if (evac.requestStretcher(v, tm.id).ok) tm.evacs++; }
-      else if (C.walkEvac && (cat === 'YELLOW' || cat === 'GREEN') && canWalk(v).ok) { if (evac.walk(v, tm.id).ok) tm.evacs++; }
+    // évacuation décidée après l'examen :
+    //  UA → brancardage (prioritaire s'il reste une priorité disponible) ;
+    //  UR / impliqué → à pied s'il peut marcher, sinon brancardage normal ; UD : rien.
+    if (evac && v.status !== 'DEAD' && cat !== 'BLACK' && (v.evac?.state ?? 'none') === 'none') {
+      const walkOk = C.walkEvac && cat !== 'RED' && canWalk(v).ok;
+      if (walkOk) { if (evac.walk(v, tm.id).ok) tm.evacs++; }
+      else if (C.requestEvac && evac.requestStretcher(v, tm.id).ok) {
+        tm.evacs++;
+        if (cat === 'RED' && C.priorityForUA !== false && evac.canPrioritize?.()) evac.prioritize(v);
+      }
     }
     tm.busyUntil = t + dur;
     tm.task = `examine ${v.id}`;

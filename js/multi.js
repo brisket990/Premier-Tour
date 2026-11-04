@@ -154,7 +154,7 @@ export function makeCodec(state) {
 
 /** champs d'une victime qui changent en cours de partie (le reste est identique partout) */
 const VFIELDS = ['status', 'assignedTriage', 'triageJudgement', 'triageHistory', 'triagedAt', 'triagedBy', 'triagedByPid',
-  'seenAt', 'seenBy', 'care', 'careLog', 'position', 'garroted', 'x', 'y', 'evac', 'spFlag', 'guard', 'mpLook'];
+  'seenAt', 'seenBy', 'care', 'careLog', 'position', 'garroted', 'x', 'y', 'evac', 'spFlag', 'guard', 'mpLook', 'measuring', 'vitals'];
 export function victimState(v, codec) {
   const o = {};
   for (const k of VFIELDS) if (v[k] !== undefined) o[k] = codec.enc(v[k]);

@@ -896,3 +896,40 @@ body.editor-open { overflow: hidden; }
 .dbw-back { background: var(--red); color: #fff; border: 0; font-weight: 700; padding: 10px 18px; border-radius: 8px; cursor: pointer; }
 .dbw-go { background: transparent; color: #c9ced8; border: 1px solid #3a4150; padding: 10px 16px; border-radius: 8px; cursor: pointer; }
 .dbw-go:hover { border-color: #e0a030; color: #fff; }
+
+/* ---------- Blessures cliquables sur la fiche (gestes ciblés) ---------- */
+.wound-spots { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.wound-spots[hidden] { display: none; }
+.wound-spots .ws { position: absolute; width: 4.2%; aspect-ratio: 1; transform: translate(-50%, -50%); padding: 0; pointer-events: auto;
+  border-radius: 50%; border: 2px dashed rgba(183, 28, 28, .45); background: transparent; cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
+.wound-spots .ws.big { width: 9%; }
+.wound-spots .ws:hover { border-color: #b71c1c; border-style: solid; background: rgba(255,255,255,.25); box-shadow: 0 0 0 3px rgba(255,255,255,.8); }
+.wound-spots .ws.pick { border: 3px solid #ffb300; background: rgba(255, 179, 0, .22); animation: ws-pulse 1s ease-in-out infinite; }
+.wound-spots .ws.dim { opacity: .25; }
+.wound-spots .ws-done { position: absolute; left: 60%; top: -60%; padding: 0 4px; border-radius: 6px; background: #1b5e20; color: #fff;
+  font: 700 11px/16px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+@keyframes ws-pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 179, 0, .35); } }
+.wound-menu { position: absolute; z-index: 4; width: min(46%, 290px); background: #16181e; border: 1px solid var(--line); border-top: 3px solid var(--red);
+  border-radius: 10px; padding: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.6); display: grid; gap: 5px; }
+.wound-menu[hidden] { display: none; }
+.wound-menu .wm-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; font-size: 13px; margin-bottom: 2px; }
+.wound-menu .wm-head b { display: block; }
+.wound-menu .wm-head b::first-letter { text-transform: uppercase; }
+.wound-menu .wm-x { background: none; border: 0; color: var(--muted); padding: 0 4px; cursor: pointer; }
+.wound-menu [data-wcare] { display: flex; justify-content: space-between; gap: 8px; text-align: left; font-size: 13px; }
+.wound-menu .qty { font: 600 12px ui-monospace, monospace; color: var(--muted); }
+.wound-menu p { margin: 2px 0; }
+
+/* ---------- Constantes ---------- */
+.vital-buttons { grid-template-columns: 1fr 1fr; }
+.vital-buttons button { position: relative; overflow: hidden; font-size: 13px; padding: 6px 8px; gap: 6px; }
+.vital-buttons button .qty { font-size: 11px; }
+.vital-buttons button span { white-space: nowrap; }
+.vital-buttons .vm-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: #4fc3f7; transition: width .2s linear; }
+.vital-buttons button.busy { border-color: #4fc3f7; }
+.vital-list { margin-top: 6px; }
+
+/* ---------- Évacuation : victime non triée ---------- */
+.evac-buttons button.needs-triage { opacity: .55; }
+.triage-hotspots.flash .hs { animation: hs-flash .45s ease-in-out 3; }
+@keyframes hs-flash { 50% { border-color: #ffb300; box-shadow: 0 0 0 4px #ffb300, 0 0 22px 8px rgba(255,179,0,.7); } }

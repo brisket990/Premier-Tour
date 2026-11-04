@@ -82,6 +82,9 @@
             <img id="modal-back" class="face back" alt="" />
             <div class="face front">
               <img id="modal-img" alt="Fiche victime" />
+              <!-- Blessures cliquables : geste ciblé sur une plaie -->
+              <div id="wound-spots" class="wound-spots" hidden></div>
+              <div id="wound-menu" class="wound-menu" hidden></div>
               <!-- Cases de tri imprimées sur la fiche : zones cliquables -->
               <button type="button" id="card-view-btn" class="card-view-btn" hidden>↻ Voir le dos</button>
               <!-- Évolution complète par-dessus la fiche (la fiche imprimée n'est plus à jour) -->
@@ -114,6 +117,11 @@
           <div id="care-toast" class="care-toast" aria-live="polite"></div>
           </div>
           <div class="care-col scroll-hint">
+          <div id="vital-section">
+            <h3>Constantes</h3>
+            <div id="vital-buttons" class="care-buttons vital-buttons"></div>
+            <ul id="vital-list" class="care-done vital-list"></ul>
+          </div>
           <h3>Réalisés</h3>
           <ul id="care-done" class="care-done"></ul>
           <h3 class="resc-title">Secouriste</h3>
@@ -138,7 +146,7 @@
           </div>
           <h3 id="evo-hist-title" hidden>Évolution</h3>
           <ul id="evo-hist" class="evo-hist"></ul>
-          <p class="muted small">Tri : cliquer une case de la fiche<br />(ou touches 1 à 4)</p>
+          <p class="muted small">Tri : cliquer une case de la fiche<br />(ou touches 1 à 4)<br />Gestes : cliquer une blessure sur la silhouette</p>
           </div>
         </aside>
       </div>

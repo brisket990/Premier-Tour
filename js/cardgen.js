@@ -183,9 +183,29 @@ export function autoSpec(clinical, id = '') {
   return out;
 }
 
+const SWAP = { R: 'L', L: 'R', C: 'C' };
+// ---------- position d'une blessure (repère du cadre silhouette) ----------
+function markPoint(m0, T, view = 'face') {
+  const m = view === 'dos' ? { ...m0, side: SWAP[m0.side] ?? 'C' } : m0;
+  const r = m.region === 'leg' ? 'calf' : m.region;
+  const a = T.a[r] ?? T.a.abdomen;
+  return [m.side === 'L' && !CENTRAL.has(r) ? 2 * T.axis - a[0] : CENTRAL.has(r) || m.side !== 'C' ? a[0] : T.axis, a[1]];
+}
+/** Zones cliquables des blessures visibles dans cette vue : { i, x, y } en fractions de la fiche (0..1) */
+export function woundSpots(e, view = 'face') {
+  const c = e?.clinical ?? {};
+  const all = e?.injuries != null ? parseSpec(e.injuries) : autoSpec(c, e?.id);
+  const T = TEMPLATES[templateFor(c)];
+  return all.map((m, i) => ({ m, i }))
+    .filter(({ m }) => m.kind !== 'tq' && !!m.dos === (view === 'dos'))
+    .map(({ m, i }) => {
+      const [x, y] = markPoint(m, T, view);
+      return { i, x: (60 + x) / W, y: (390 + y) / H, big: m.region === 'body' };
+    });
+}
+
 // ---------- dessin des blessures (repère du cadre silhouette) ----------
 //  Chaque symbole est dessiné autour de (0, 0) puis posé au point d'ancrage, à l'échelle du modèle.
-const SWAP = { R: 'L', L: 'R', C: 'C' };
 function markSVG(m0, T, view = 'face') {
   const m = view === 'dos' ? { ...m0, side: SWAP[m0.side] ?? 'C' } : m0;
   const A = T.a, k = T.k;
@@ -328,7 +348,19 @@ function careSVG(all, care, T, view, noTimes = false) {
   let tqN = 0;
   for (const c of care) {
     const t = noTimes ? null : `T+${fmt0(c.t)}`;
-    if (c.action === 'tourniquet') {
+    const tw = c.w != null ? all[c.w] : null;     // plaie choisie par le joueur
+    if (c.action === 'tourniquet' && tw && LIMB_TQ[tw.region]) {
+      const key = `${tw.side}|${limbClass(tw.region)}`;
+      const again = tqDone.has(key);
+      tqDone.add(key);
+      out.push(markSVG({ kind: 'tq', region: LIMB_TQ[tw.region], side: tw.side, time: t, off: again ? 10 : 0 }, T, view));
+    } else if ((c.action === 'compressive' || c.action === 'hemostatic' || c.action === 'chestSeal') && tw) {
+      used.set(tw, [...(used.get(tw) ?? []), c.action === 'chestSeal' ? 'seal' : c.action]);
+      place(tw, c.action === 'chestSeal'
+        ? '<rect x="-11" y="-11" width="22" height="22" fill="#fff" fill-opacity=".85"/><path d="M-11 11 L-11 -11 L11 -11 L11 11" fill="none" stroke="#37474f" stroke-width="2.4"/>'
+        : `<rect x="-13" y="-8" width="26" height="16" rx="3" fill="#fff" stroke="#78909c" stroke-width="1.6"/>` +
+          (c.action === 'compressive' ? '<rect x="-2.5" y="-8" width="5" height="16" fill="#1565c0"/>' : '<circle r="3.6" fill="#00897b"/>'));
+    } else if (c.action === 'tourniquet') {
       const limbs = wounds.filter((m) => LIMB_TQ[m.region]);
       let w = limbs.find((m) => !tqDone.has(`${m.side}|${limbClass(m.region)}`)) ?? limbs[0];
       if (!w) continue;
@@ -345,7 +377,7 @@ function careSVG(all, care, T, view, noTimes = false) {
       const w = take(wounds.filter((m) => THORAX.includes(m.region) || m.region === 'flank'), 'seal');
       if (w) place(w, '<rect x="-11" y="-11" width="22" height="22" fill="#fff" fill-opacity=".85"/><path d="M-11 11 L-11 -11 L11 -11 L11 11" fill="none" stroke="#37474f" stroke-width="2.4"/>');
     } else if (c.action === 'needle') {
-      const w = wounds.find((m) => THORAX.includes(m.region) && !m.dos);
+      const w = tw && THORAX.includes(tw.region) ? tw : wounds.find((m) => THORAX.includes(m.region) && !m.dos);
       const side = w?.side === 'R' ? 'R' : 'L';
       const [ax, ay] = T.a.chest;
       if (view === 'face') {

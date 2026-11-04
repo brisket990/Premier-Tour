@@ -8,10 +8,13 @@
 import { CONFIG, TRIAGE } from './config.js';
 import { formatTime } from './hud.js';
 import { KIND_LABEL } from './evolution.js';
+import { woundSpots } from './cardgen.js';
+import { isLocal, woundsOf, woundLabel, targetsFor, incompatible, treatedWith } from './wounds.js';
+import { MEASURES, durationMs } from './vitals.js';
 
 const JUDGE_LABEL = { exact: 'Tri juste', accepted: 'Tri défendable', over: 'Sur-tri', under: 'Sous-tri' };
 
-export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage, onCare, onClose, onRevealed, onView, onEvoAt }) {
+export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage, onCare, onMeasure, isMine = (m) => m.by == null && m.pid == null, onClose, onRevealed, onView, onEvoAt }) {
   const $ = (id) => document.getElementById(id);
   const modal = $('victim-modal');
   const title = $('modal-title');
@@ -51,13 +54,150 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
     if (item.group === 'position') b.classList.add('pos-btn');
     b.addEventListener('click', () => {
       if (!current) return;
-      const res = onCare(current.id, key);
-      showToast(res, key);
-      refresh();
+      if (isLocal(key)) careLocal(key);
+      else doCare(key);
     });
     (item.group === 'position' && posBox ? posBox : careBox).appendChild(b);
     return b;
   });
+
+  // ---------- gestes ciblés : sur quelle plaie ? ----------
+  //  Clic sur une blessure de la silhouette → gestes possibles sur CETTE plaie.
+  //  Bouton du panneau avec plusieurs plaies possibles → on demande laquelle.
+  const spotsBox = $('wound-spots');
+  const wMenu = $('wound-menu');
+  let pick = null;            // { key, ids:Set } : choix de la plaie en cours
+  let spotsKey = '';
+  const ITEM_ICON = { tourniquet: '▬', compressive: '▤', hemostatic: '◉', chestSeal: '◳', needle: '↗' };
+
+  function doCare(key, wound) {
+    const res = onCare(current.id, key, wound != null ? { wound } : {});
+    showToast(res, key);
+    closeWoundMenu(); endPick();
+    refresh();
+  }
+  function careLocal(key) {
+    const v = current;
+    if (!v.entry) return doCare(key);                      // fiche PNG : plaie choisie automatiquement
+    const list = targetsFor(v, key);
+    if (list.length <= 1) return doCare(key, list[0]?.i);
+    const done = treatedWith(v, key);
+    const open = key === 'tourniquet' ? list : list.filter((m) => !done.has(m.i));
+    if (open.length === 1) return doCare(key, open[0].i);
+    startPick(key, open.length ? open : list);
+  }
+  function startPick(key, list) {
+    closeWoundMenu();
+    pick = { key, ids: new Set(list.map((m) => m.i)) };
+    const view = current.cardView === 'dos' ? 'dos' : 'face';
+    const hidden = list.some((m) => !!m.dos !== (view === 'dos'));
+    toast.textContent = `${CONFIG.items[key].label} : sur quelle plaie ? Cliquez la blessure sur la fiche${hidden ? ` (une plaie est ${view === 'dos' ? 'de face' : 'au dos'} : ↻)` : ''}. Échap pour annuler.`;
+    toast.classList.remove('warn');
+    spotsKey = '';
+    refresh();
+  }
+  function endPick() { if (pick) { pick = null; spotsKey = ''; } }
+
+  function renderSpots(v) {
+    const show = !!v.entry && flip.dataset.side !== 'back';
+    spotsBox.hidden = !show;
+    if (!show) { spotsBox.innerHTML = ''; spotsKey = ''; return; }
+    const key = `${v.id}|${v.cardView}|${v.careLog.length}|${pick ? pick.key + [...pick.ids].join(',') : ''}`;
+    if (key === spotsKey) return;
+    spotsKey = key;
+    const W = woundsOf(v);
+    spotsBox.classList.toggle('picking', !!pick);
+    spotsBox.innerHTML = woundSpots(v.entry, v.cardView === 'dos' ? 'dos' : 'face').map((sp) => {
+      const m = W[sp.i];
+      const on = v.careLog.filter((c) => c.w === sp.i).map((c) => ITEM_ICON[c.action] ?? '').join('');
+      const cls = ['ws', sp.big ? 'big' : '', pick ? (pick.ids.has(sp.i) ? 'pick' : 'dim') : '', on ? 'treated' : ''].join(' ');
+      return `<button type="button" class="${cls}" data-w="${sp.i}" style="left:${(sp.x * 100).toFixed(2)}%;top:${(sp.y * 100).toFixed(2)}%" title="${m ? woundLabel(m) : ''}">${on ? `<span class="ws-done">${on}</span>` : ''}</button>`;
+    }).join('');
+  }
+  spotsBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-w]');
+    if (!b || !current) return;
+    e.stopPropagation();
+    const i = Number(b.dataset.w);
+    if (pick) {
+      if (pick.ids.has(i)) doCare(pick.key, i);
+      else {
+        const m = woundsOf(current)[i];
+        toast.textContent = (m && incompatible(pick.key, m)) || 'Choisissez une des plaies en surbrillance.';
+        toast.classList.add('warn');
+      }
+      return;
+    }
+    openWoundMenu(i, b);
+  });
+
+  function openWoundMenu(i, btn) {
+    const v = current;
+    const m = woundsOf(v)[i];
+    if (!m) return;
+    const done = treatedWith;
+    const opts = Object.entries(CONFIG.items).filter(([k]) => isLocal(k) && !incompatible(k, m));
+    const rows = opts.map(([k, it]) => {
+      const n = state.inventory[k] ?? 0;
+      const again = k !== 'tourniquet' && done(v, k).has(i);
+      const dis = n <= 0 || again;
+      return `<button type="button" data-wcare="${k}" ${dis ? 'disabled' : ''}><span>${ITEM_ICON[k] ?? ''} ${it.label}</span><span class="qty">${again ? 'déjà posé' : n > 0 ? `×${n}` : 'épuisé'}</span></button>`;
+    }).join('');
+    wMenu.innerHTML = `<div class="wm-head"><b>${woundLabel(m)}</b><button type="button" class="wm-x" title="Fermer">✕</button></div>`
+      + (rows || '<p class="muted small">Pas de geste local sur cette lésion : couverture, oxygène, position d\'attente (panneau de droite).</p>');
+    wMenu.dataset.w = i;
+    // à côté de la blessure, du côté où il y a de la place
+    const x = parseFloat(btn.style.left), y = parseFloat(btn.style.top);
+    wMenu.style.left = `${Math.min(x + 3, 58)}%`;
+    wMenu.style.top = `${Math.max(2, Math.min(y - 4, 62))}%`;
+    wMenu.hidden = false;
+  }
+  function closeWoundMenu() { wMenu.hidden = true; }
+  wMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (e.target.closest('.wm-x')) return closeWoundMenu();
+    const b = e.target.closest('[data-wcare]');
+    if (b && current) doCare(b.dataset.wcare, Number(wMenu.dataset.w));
+  });
+  flip.addEventListener('click', (e) => { if (!e.target.closest('#wound-menu, #wound-spots')) closeWoundMenu(); });
+
+  // ---------- constantes : pouls, FR, SpO2, tension ----------
+  const vitalBox = $('vital-buttons');
+  const vitalList = $('vital-list');
+  const vitalSec = $('vital-section');
+  vitalBox.innerHTML = Object.entries(MEASURES).map(([k, m]) => `<button type="button" data-measure="${k}" title="${m.label} (${durationMs(k) / 1000} s)"><span>${m.icon} ${m.short}</span><span class="qty">${durationMs(k) / 1000} s</span><i class="vm-bar"></i></button>`).join('');
+  vitalBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-measure]');
+    if (!b || !current || !onMeasure) return;
+    const res = onMeasure(current.id, b.dataset.measure);
+    if (res?.message) { toast.textContent = res.message; toast.classList.toggle('warn', res.ok === false); }
+    refresh();
+  });
+  function refreshVitals(v) {
+    vitalSec.hidden = !!state.mpap || !onMeasure;
+    if (vitalSec.hidden) return;
+    const t = state.clock.elapsedMs;
+    const running = v.measuring ?? [];
+    vitalBox.querySelectorAll('[data-measure]').forEach((b) => {
+      const k = b.dataset.measure;
+      const m = running.find((x) => x.k === k && isMine(x));
+      const bar = b.querySelector('.vm-bar');
+      b.classList.toggle('busy', !!m);
+      b.disabled = !!m || v.evac?.state === 'pma' || ['walking', 'transport'].includes(v.evac?.state);
+      if (m) {
+        const p = t < m.start ? 0 : Math.min(1, (t - m.start) / (m.end - m.start));
+        bar.style.width = `${(p * 100).toFixed(1)}%`;
+        b.querySelector('.qty').textContent = t < m.start ? 'ensuite' : `${Math.max(0, Math.ceil((m.end - t) / 1000))} s`;
+      } else {
+        bar.style.width = '0';
+        b.querySelector('.qty').textContent = `${durationMs(k) / 1000} s`;
+      }
+    });
+    const others = running.filter((x) => !isMine(x)).map((x) => `<li class="muted">⏳ ${MEASURES[x.k].short} en cours (${x.by ?? 'équipe'})</li>`);
+    const rows = [...(v.vitals ?? [])].reverse().slice(0, 10).map((r) =>
+      `<li>${state.mpap ? '' : `<span class="t">${formatTime(r.t)}</span>`}${r.text}${r.by ? ` <span class="muted">(${r.by})</span>` : ''}</li>`);
+    vitalList.innerHTML = [...others, ...rows].join('') || '<li class="muted">Aucune mesure</li>';
+  }
 
   // ---------- MPAP : envoi au PMA et évolution à la demande ----------
   const pmaBtn = $('evac-pma');
@@ -112,6 +252,13 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
   const evacPrio = $('evac-priority');
   const evacAction = (mode) => () => {
     if (!current || !onEvac) return;
+    if (!current.assignedTriage && ['walk', 'stretcher', 'priority', 'pma'].includes(mode) && !state.mpap) {
+      // pas encore triée : on le dit, et on montre où trier
+      toast.textContent = '⚠ Victime non triée : cliquez UD, UA, UR ou Impliqué sur la fiche (touches 1 à 4) avant de l\'évacuer.';
+      toast.classList.add('warn');
+      hotspots.classList.remove('flash'); void hotspots.offsetWidth; hotspots.classList.add('flash');
+      return;
+    }
     const res = onEvac(current.id, mode);
     toast.textContent = res.message;
     toast.classList.toggle('warn', !res.ok);
@@ -120,7 +267,7 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
   evacWalk.addEventListener('click', evacAction('walk'));
   evacStretch.addEventListener('click', evacAction('stretcher'));
   evacCancel.addEventListener('click', evacAction('cancel'));
-  evacPrio.addEventListener('click', evacAction('priority'));
+  evacPrio.addEventListener('click', () => evacAction(current?.evac?.priority ? 'unpriority' : 'priority')());
 
   // ---------- secouriste ----------
   const rescStatus = $('resc-status');
@@ -157,15 +304,20 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
     const free = st === 'none';
     const untriaged = !v.assignedTriage;
     for (const b of [evacWalk, evacStretch]) {
-      b.disabled = !free || untriaged || v.status === 'DEAD';
-      b.title = untriaged ? 'Triez la victime d\'abord' : '';
+      b.disabled = !free || v.status === 'DEAD';
+      b.classList.toggle('needs-triage', untriaged && free);
+      b.title = untriaged ? 'Triez la victime d\'abord (UD, UA, UR ou Impliqué)' : '';
     }
-    evacCancel.hidden = st !== 'queued';
-    // priorité : possible si la victime est triée et pas encore prise en charge
+    // correction d'un mauvais clic : tant que la victime n'est pas partie
+    evacCancel.hidden = !['queued', 'pickup', 'walking'].includes(st);
+    evacCancel.textContent = st === 'walking' ? '↩ Rappeler la victime (annuler)' : st === 'pickup' ? '↩ Annuler (l\'équipe fait demi-tour)' : '↩ Annuler la demande de brancardage';
+    // priorité : demandée ou retirée tant que l'équipe n'a pas chargé la victime
     const prio = !!v.evac?.priority;
-    evacPrio.hidden = !['none', 'queued'].includes(st) || v.status === 'DEAD';
-    evacPrio.disabled = untriaged || prio;
-    evacPrio.textContent = prio ? '⚡ Prioritaire (demandé)' : '⚡ Brancardage prioritaire';
+    evacPrio.hidden = !['none', 'queued', 'pickup'].includes(st) || v.status === 'DEAD' || (st === 'pickup' && !prio);
+    evacPrio.disabled = false;
+    evacPrio.classList.toggle('needs-triage', untriaged);
+    evacPrio.textContent = prio ? '⚡ Prioritaire · retirer' : '⚡ Brancardage prioritaire';
+    evacPrio.title = prio ? 'Mauvais clic ? Retire la priorité (la demande reste dans la file)' : 'Passe devant la file ; une seule priorité en attente par équipe (la plus ancienne saute) ; une équipe en route ailleurs est détournée';
     evacPrio.classList.toggle('on', prio);
   }
 
@@ -219,12 +371,16 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
       ? v.careLog.map((c) => {
           const cls = CONFIG.immediateFeedback ? `k-${c.kind}` : '';
           const it = CONFIG.items[c.action];
-          const who = c.by ? ` <span class="muted">(${c.by})</span>` : '';
-          return `<li class="${cls}">${state.mpap ? '' : `<span class="t">${formatTime(c.t)}</span>`}${it.group === 'position' ? 'Position : ' + it.label.toLowerCase() : it.label}${who}</li>`;
+          const who = (c.by || c.who) ? ` <span class="muted">(${c.by ?? c.who})</span>` : '';
+          const wm = c.w != null ? woundsOf(v)[c.w] : null;
+          const where = wm ? ` <span class="muted">· ${woundLabel(wm).split(' · ')[1]}</span>` : '';
+          return `<li class="${cls}">${state.mpap ? '' : `<span class="t">${formatTime(c.t)}</span>`}${it.group === 'position' ? 'Position : ' + it.label.toLowerCase() : it.label}${where}${who}</li>`;
         }).join('')
       : '<li class="muted">Aucun</li>';
 
     refreshEvac(v);
+    refreshVitals(v);
+    renderSpots(v);
     refreshRescuer(v);
     refreshMpap(v);
     refreshSheet(v);
@@ -337,6 +493,7 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
   // ---------- ouverture / fermeture ----------
   function open(victim, backSrc = null) {
     current = victim;
+    pick = null; spotsKey = ''; closeWoundMenu();
     evoNote.textContent = '';
     viewBtn.hidden = !victim.entry || !onView;
     if (victim.entry) viewBtn.textContent = viewLabel(victim);
@@ -361,6 +518,7 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
       if (news) popupDelay = 'flip'; // verrou : pas de réévaluation pendant le retournement
       flipReveal(backSrc).then((done) => {
         if (!done || current !== victim) return;
+        spotsKey = ''; refresh();
         if (onRevealed?.(victim) === false) return; // false = la partie s'arrête (mode non autorisé)
         if (news) showEvolution();
       });
@@ -377,6 +535,7 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
     if (!popup.hidden) current.evo.seenStage = current.evo.stage;
     modal.hidden = true;
     popup.hidden = true;
+    pick = null; closeWoundMenu();
     img.removeAttribute('src');
     current = null;
     onClose?.();
@@ -401,7 +560,11 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
   addEventListener('keydown', (e) => {
     if (!current) return;
-    if (e.key === 'Escape') { if (!popup.hidden) ackEvolution(); else close(); return; }
+    if (e.key === 'Escape') {
+      if (pick || !wMenu.hidden) { endPick(); closeWoundMenu(); toast.textContent = ''; refresh(); return; }
+      if (!popup.hidden) ackEvolution(); else close();
+      return;
+    }
     if (e.key === 'Enter' && !popup.hidden) { ackEvolution(); return; }
     // touches dans l'ordre du cartouche : 1 UD, 2 UA, 3 UR, 4 Impliqué
     const k = { 1: 'BLACK', 2: 'RED', 3: 'YELLOW', 4: 'GREEN' }[e.key];

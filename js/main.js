@@ -34,6 +34,7 @@ import { primeCinematic, playCinematic, musicCtl } from './cinematique.js';
 import { createMusic } from './musique.js';
 import { showControls } from './controls.js';
 import { createMixer } from './mixer.js';
+import { startMeasure, updateMeasures } from './vitals.js';
 import { setReal, realizeVictim } from './realmode.js';
 import { createHost, createPlayer, ROLES, drawLook } from './multi.js';
 import { setupScrollHints } from './scrollhint.js';
@@ -304,6 +305,8 @@ async function boot() {
     },
   });
 
+  const evacDo = (v, m) => (m === 'walk' ? evac.walk(v) : m === 'cancel' ? evac.cancel(v) : m === 'priority' ? evac.prioritize(v)
+    : m === 'unpriority' ? evac.unprioritize(v) : m === 'pma' ? evac.sendToPMA(v) : evac.requestStretcher(v));
   const hud = createHud();
   const checkScroll = setupScrollHints();
   const debrief = createDebrief(state, { history });
@@ -370,7 +373,7 @@ async function boot() {
       const v = state.byId.get(id);
       if (HOST) return hostOnly();
       if (PLAYER) { mpSend({ t: 'evac', vid: id, mode }, 'evac'); return SENT; }
-      const res = mode === 'walk' ? evac.walk(v) : mode === 'cancel' ? evac.cancel(v) : mode === 'priority' ? evac.prioritize(v) : mode === 'pma' ? evac.sendToPMA(v) : evac.requestStretcher(v);
+      const res = evacDo(v, mode);
       hud.update(state);
       return res;
     },
@@ -379,13 +382,20 @@ async function boot() {
       if (PLAYER) { const v = state.byId.get(id); if (v) v.assignedTriage = cat; mpSend({ t: 'triage', vid: id, cat }); return undefined; }
       return assignTriage(state, id, cat, judgeTriage, expectedTriage);
     },
-    onCare: (id, action) => {
+    onCare: (id, action, opts = {}) => {
       if (HOST) return hostOnly();
-      if (PLAYER) { mpSend({ t: 'care', vid: id, action }, action); return SENT; }
-      const res = applyCare(state, state.byId.get(id), action);
+      if (PLAYER) { mpSend({ t: 'care', vid: id, action, w: opts.wound ?? null }, action); return SENT; }
+      const res = applyCare(state, state.byId.get(id), action, opts);
       hud.update(state);
       return res;
     },
+    // constantes : la mesure prend du temps ; il faut rester auprès de la victime
+    onMeasure: MPAP ? null : (id, k) => {
+      if (HOST) return hostOnly();
+      if (PLAYER) { mpSend({ t: 'measure', vid: id, k }, 'measure'); return SENT; }
+      return startMeasure(state, state.byId.get(id), k, {}, true);   // solo : l'équipe SMUR entière (mesures en parallèle)
+    },
+    isMine: (m) => (PLAYER ? m.pid === MP.pid : m.by == null && m.pid == null),
     onClose: () => {
       if (PLAYER) mpSend({ t: 'close' });
       if (CONFIG.clock.pauseOnModal && !MPAP) state.clock.running = true;
@@ -414,7 +424,7 @@ async function boot() {
       const v = dragging ? null : pickVictim(state, wx, wy);
       state.ui.hoveredId = v?.id ?? null;
       state.ui.hoverNote = v && !MPAP && !team.inReach(v)
-        ? `Hors de portée · ${Math.round(team.distMeters(v))} m (≈ ${Math.ceil(team.etaTo(v))} s de marche)`
+        ? `Hors de portée · ${Math.round(team.distMeters(v))} m · votre équipe y est en ≈ ${Math.ceil(team.etaTo(v))} s`
         : null;
       canvas.classList.toggle('hovering', !!v);
       if (state.ui.debugZones) {
@@ -463,6 +473,7 @@ async function boot() {
     v.clinical = d.clinical;
     v.truth = { triage: null, accept: [], limit: false, why: '', note: '', ...d.truth };
     v.entry = { id: v.id, clinical: d.clinical, injuries: d.injuries };
+    v.injuries = d.injuries ?? null; v._wounds = null;
     initEvolution(v, { stages: [], actions: {}, ...d.profile });
     realizeVictim(v);
     v.cardView = 'face'; v.cardSig = '0||face';
@@ -556,7 +567,7 @@ async function boot() {
             const saved = state.inventory;
             state.inventory = a.inv;               // le geste puise dans le sac de ce joueur
             let res;
-            try { res = applyCare(state, v, msg.action); } finally { state.inventory = saved; }
+            try { res = applyCare(state, v, msg.action, { wound: msg.w ?? null }); } finally { state.inventory = saved; }
             if (res?.ok !== false) {
               const last = v.careLog.at(-1);
               if (last) last.who = a.name;
@@ -565,11 +576,17 @@ async function boot() {
             }
             return res;
           }
+          case 'measure': {
+            if (!v) return null;
+            const res = startMeasure(state, v, msg.k, { by: a.name, pid: a.pid });
+            if (res.ok) { a.doing = `constantes ${v.id}`; feed(a, `prend ${({ fc: 'le pouls', fr: 'la FR', spo2: 'la SpO2', pa: 'la tension' })[msg.k] ?? msg.k} de ${v.id}`, v.id); }
+            return res;
+          }
           case 'evac': {
             if (!v) return null;
             const m = msg.mode;
-            const res = m === 'walk' ? evac.walk(v) : m === 'cancel' ? evac.cancel(v) : m === 'priority' ? evac.prioritize(v) : m === 'pma' ? evac.sendToPMA(v) : evac.requestStretcher(v);
-            if (res?.ok !== false) feed(a, { walk: `envoie ${v.id} à pied`, cancel: `annule l'évacuation de ${v.id}`, priority: `${v.id} prioritaire`, pma: `${v.id} au PMA` }[m] ?? `demande un brancard pour ${v.id}`, v.id);
+            const res = evacDo(v, m);
+            if (res?.ok !== false) feed(a, { walk: `envoie ${v.id} à pied`, cancel: `annule l'évacuation de ${v.id}`, priority: `${v.id} prioritaire`, unpriority: `retire la priorité de ${v.id}`, pma: `${v.id} au PMA` }[m] ?? `demande un brancard pour ${v.id}`, v.id);
             return res;
           }
           case 'rescuer': {
@@ -833,6 +850,7 @@ async function boot() {
   if (HOST) renderer.addOverlay((ctx) => mpHost.draw(ctx, camera, performance.now()));
   if (PLAYER) renderer.addOverlay((ctx) => mpPlayer.draw(ctx, camera, performance.now()));
   renderer.addOverlay((ctx) => amb.draw(ctx));
+  renderer.addOverlay((ctx) => evac.drawBadges(ctx, camera));   // demandes de brancardage : toujours visibles
   addEventListener('keydown', (e) => {
     if ((e.key === 'm' || e.key === 'M') && !(e.target.closest?.('input, textarea') && !e.target.closest('.mix'))) mixer.toggle();
     else if (e.key === 'Escape' && mixer.isOpen()) mixer.close();
@@ -858,6 +876,12 @@ async function boot() {
       if (state.clock.running) rescuers.update();
       smur.update(dt * CONFIG.clock.timeScale);
       pompiers.update(dt * CONFIG.clock.timeScale);
+      // constantes : relevés terminés ; le joueur qui s'éloigne perd sa mesure en cours
+      if (state.clock.running || state.mpRunning) updateMeasures(state, (m, v) => {
+        if (m.pid != null) { const a = mpHost?.avatars.get(m.pid); return !a || Math.hypot(a.t.team.x - v.x, a.t.team.y - v.y) <= a.t.team.reach + v.w; }
+        if (m.by == null) return team.inReach(v);
+        return true;
+      });
     }
     intro.update(dt);
     amb.update(dt);

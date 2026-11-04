@@ -7,6 +7,7 @@ import { formatTime } from './hud.js';
 import { expectedTriage } from './evolution.js';
 import { analyzeAll, feedbackText } from './feedback.js';
 import { recordGame } from './history.js';
+import { woundsOf, woundLabel } from './wounds.js';
 
 const T = (k) => (k ? TRIAGE[k].short : '—');
 const tag = (k) => (k ? `<span class="tag" style="background:${TRIAGE[k].color};${k === 'BLACK' ? 'color:#fff' : ''}">${TRIAGE[k].short}</span>` : '—');
@@ -26,7 +27,12 @@ function keyActions(v) {
 }
 
 function careList(v) {
-  return v.careLog.map((c) => `${CONFIG.items[c.action].label} (${c.by ? c.by : KIND[c.kind]})`).join(', ');
+  return v.careLog.map((c) => {
+    const m = c.w != null ? woundsOf(v)[c.w] : null;
+    const where = m ? ` sur ${woundLabel(m).split(' · ')[1]}` : '';
+    const site = c.site === 'wrong' ? ', pas la plaie qui saignait le plus' : c.site === 'double' ? ', en double' : '';
+    return `${CONFIG.items[c.action].label}${where} (${c.by ? c.by : KIND[c.kind]}${site})`;
+  }).join(', ');
 }
 
 export function computeDebrief(state) {

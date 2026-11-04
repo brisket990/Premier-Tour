@@ -123,6 +123,10 @@ export const CONFIG = {
     },
   },
 
+  // --- Prise des constantes (secondes de jeu par mesure) ---
+  //  Joueur, pompiers et SMUR de renfort : la mesure n'est pas instantanée.
+  vitals: { sec: { fc: 15, fr: 20, spo2: 20, pa: 40 } },
+
   // --- Validation du tri ---
   //  Doctrine SSE : une victime garrottée est au minimum UA
   garrotedIsUA: true,

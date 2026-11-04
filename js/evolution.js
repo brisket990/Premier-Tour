@@ -13,6 +13,7 @@
 
 import { CONFIG, STATUS } from './config.js';
 import { logEvent } from './state.js';
+import { isLocal, woundsOf, incompatible, targetsFor, rightTargets, treatedWith, pickWound, woundLabel } from './wounds.js';
 
 const MIN = 60_000;
 
@@ -97,8 +98,11 @@ export const KIND_LABEL = {
   dead: 'Victime décédée',
 };
 
-/** Applique un geste. Retourne { ok, kind, message }. */
-export function applyCare(state, v, action) {
+/**
+ * Applique un geste. Retourne { ok, kind, message }.
+ * opts.wound = indice de la blessure visée (fiche) ; absent : choix automatique de la bonne plaie.
+ */
+export function applyCare(state, v, action, opts = {}) {
   const item = CONFIG.items[action];
   if (!item) return { ok: false, message: 'Geste inconnu.' };
   const consumable = item.consumable !== false;
@@ -111,6 +115,28 @@ export function applyCare(state, v, action) {
 
   if (consumable && (state.inventory[action] ?? 0) <= 0) {
     return { ok: false, message: `Plus de ${item.label.toLowerCase()} dans le sac.` };
+  }
+  // ---------- plaie visée ----------
+  let w = null, wGood = true, repeat = false, goodCount = 0;
+  const need = effect.count ?? 1;
+  if (isLocal(action) && v.status !== STATUS.DEAD) {
+    if (opts.wound != null) {
+      const m = woundsOf(v)[opts.wound];
+      const why = m ? incompatible(action, m) : null;
+      if (why) return { ok: false, kind: 'impossible', message: why };
+      if (m) w = m.i;
+    }
+    if (targetsFor(v, action).length) {
+      if (w == null) w = pickWound(v, action, need);
+      if (w != null) {
+        const done = treatedWith(v, action);
+        repeat = done.has(w);
+        if (repeat && action !== 'tourniquet') return { ok: false, message: `${item.label} : déjà posé sur cette plaie.` };
+        const good = new Set(rightTargets(v, action, need).map((m) => m.i));
+        wGood = good.has(w);
+        goodCount = [...done].filter((i) => good.has(i)).length + (wGood && !repeat ? 1 : 0);
+      }
+    }
   }
   if (effect.type === 'impossible') {
     logEvent(state, 'care', { id: v.id, action, kind: 'impossible' });
@@ -130,6 +156,16 @@ export function applyCare(state, v, action) {
     if (count === 1 && effect.type === 'slow') stretchRemaining(v, now, effect.factor ?? 1.2);
     if (count === 1 && effect.type === 'worsen') stretchRemaining(v, now, effect.factor ?? 0.85);
   }
+  else if (w != null && (repeat || (!wGood && (effect.type === 'stop' || (action === 'tourniquet' && ['slow', 'excessive'].includes(effect.type)))))) {
+    kind = 'useless';                     // garrot en double, ou pas sur la plaie qui compte
+  } else if (w != null && effect.type === 'stop') {
+    if (goodCount >= need) { v.evo.frozen = true; v.evo.frozenAt = now; }
+    else stretchRemaining(v, now, effect.partial ?? 1.5);
+    if (goodCount > need) kind = 'useless';
+  } else if (w != null && effect.type === 'slow') {
+    if (goodCount <= (effect.max ?? 1)) stretchRemaining(v, now, effect.factor ?? 1.5);
+    else kind = 'useless';
+  }
   else if (effect.type === 'stop') {
     const needed = effect.count ?? 1;
     if (count >= needed) { v.evo.frozen = true; v.evo.frozenAt = now; }
@@ -144,10 +180,13 @@ export function applyCare(state, v, action) {
 
   if (action === 'tourniquet' && ['stop', 'excessive', 'slow'].includes(kind)) v.garroted = true;
 
-  v.careLog.push({ action, t: now, kind });
-  logEvent(state, 'care', { id: v.id, action, kind });
+  const entry = { action, t: now, kind };
+  if (w != null) { entry.w = w; if (repeat) entry.site = 'double'; else if (!wGood && kind === 'useless') entry.site = 'wrong'; }
+  v.careLog.push(entry);
+  logEvent(state, 'care', { id: v.id, action, kind, w, site: entry.site ?? null });
 
-  const base = isPos ? `Installée : ${item.label.toLowerCase()}.` : `${item.label} : fait.`;
+  const where = w != null ? ` (${woundLabel(woundsOf(v)[w]).split(' · ')[1]})` : '';
+  const base = isPos ? `Installée : ${item.label.toLowerCase()}.` : `${item.label} : fait${where}.`;
   return { ok: true, kind, message: kind === 'dead' ? 'Victime décédée : geste inutile.' : base };
 }
 

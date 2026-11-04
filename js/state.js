@@ -30,6 +30,7 @@ export function createVictim(entry, placement, visual) {
     h: visual.h,
     ...placement,
     clinical: entry.clinical ?? null,
+    injuries: entry.injuries ?? null,     // blessures dessinées (cibles des gestes, cf. wounds.js)
     truth: { triage: null, accept: [], limit: false, why: '', note: '', ...(entry.truth || {}) },
     status: STATUS.STABLE,
     assignedTriage: null,
