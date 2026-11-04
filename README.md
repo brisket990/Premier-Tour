@@ -1,0 +1,88 @@
+<div align="center">
+
+# 🚑 SMUR-Tri
+
+### Simulation de tri en afflux massif de victimes
+
+**Premier tour de catégorisation · UD · UA · UR · Impliqué**
+
+*Formation Situations Sanitaires Exceptionnelles — SMUR Beaujon · Groupe SSE SAMU 92*
+
+[![Jouer](https://img.shields.io/badge/▶_Jouer-en_ligne-d32f2f?style=for-the-badge)](https://brisket990.github.io/SMUR-Tri/)
+&nbsp;
+![Navigateur](https://img.shields.io/badge/navigateur-sans_installation-1b2a3a?style=for-the-badge)
+&nbsp;
+![Multijoueur](https://img.shields.io/badge/multijoueur-réseau_local-2e7d32?style=for-the-badge)
+
+<img src="docs/terrain.jpg" alt="Le terrain : plan de la salle, cartes victimes face cachée, équipe SMUR, VSAV et PMA" width="900">
+
+</div>
+
+---
+
+## 🎯 Le principe
+
+Vous êtes la **première équipe SMUR engagée** sur un attentat. Des dizaines de victimes sont au sol, le chrono tourne, les téléphones sonnent, les blessés appellent à l'aide.
+
+Votre mission : **examiner, trier, poser les gestes qui sauvent, organiser l'évacuation vers le PMA**, avant que l'état des victimes ne s'aggrave.
+
+Chaque victime est une **fiche clinique** (présentation, ventilation, circulation, neurologie, bilan lésionnel) qui **évolue dans le temps** : un garrot bien posé stabilise, un oubli fait basculer une UA en UD. Le bilan de fin d'exercice compare chacune de vos décisions au tri attendu.
+
+## 🗺️ Trois scénarios
+
+| | Scénario | |
+|---|---|---|
+| 🎭 | **Attaque armée — salle de spectacle** | fosse, balcon, bar, escaliers |
+| 🚇 | **Explosion — station de métro (RER)** | quais, rames, voies, couloirs |
+| 🌊 | **Véhicule-bélier — promenade en bord de mer** | victimes dispersées sur la promenade |
+
+De 15 à 150 victimes, tirées au hasard à chaque partie — ou rejouez exactement la même avec son numéro de partie.
+
+<div align="center">
+<img src="docs/menu.jpg" alt="Menu de départ" width="430">
+&nbsp;
+<img src="docs/briefing.jpg" alt="Briefing de la régulation" width="390">
+</div>
+
+## 🩺 Ce que vous faites sur le terrain
+
+- **Se déplacer et examiner** — l'équipe n'agit que dans son périmètre ; la fiche se retourne au premier examen.
+- **Trier** — un clic sur la case UD / UA / UR / Impliqué de la fiche, ou les touches 1 à 4.
+- **Gestes ciblés** — cliquez la blessure sur la silhouette : garrot, pansement compressif ou hémostatique, pansement 3 côtés, exsufflation… sur *cette* plaie. Plus positions d'attente, couverture, oxygène.
+- **Constantes** — pouls, fréquence respiratoire, SpO2, tension : chaque mesure prend du temps.
+- **Évacuer** — à pied vers le regroupement des impliqués, ou demande de brancardage (normale ou prioritaire) ; les équipes de brancardage arrivent progressivement et **se fatiguent**.
+- **Coordonner les renforts** — VSAV déjà sur place qui signale les UA, secouristes à poster auprès d'une victime, équipes SMUR de renfort à orienter par secteur, VL LOG qui réapprovisionnent le sac.
+
+<div align="center">
+<img src="docs/commandes.jpg" alt="Rappel des commandes" width="760">
+</div>
+
+## 🎮 Trois façons de jouer
+
+| Mode | Pour qui | Comment |
+|---|---|---|
+| **Jeu** | seul ou en binôme | terrain, chrono, renforts, bilan détaillé |
+| **MPAP** | un groupe, scène projetée | on discute chaque carte ensemble : gestes, tri, évolution à T+5, T+10… |
+| **Multi** | une équipe SMUR sur 3 PC | médecin, infirmier, ambulancier en réseau local ; sac réparti entre les joueurs, l'écran du formateur voit tout en direct |
+
+**Mode réel** : plus aucune constante chiffrée sur les fiches — seulement ce qui se constate à mains nues (respiration comptée, pouls frappé ou filant, TRC, conscience). Les chiffres ne s'obtiennent qu'en mesurant.
+
+## 🔐 Contenu protégé
+
+Les fiches et le tri attendu sont **chiffrés (AES-256)** : le jeu est public, mais les cas cliniques ne se lisent qu'avec le **code d'accès fourni par le formateur**. Sans code, le jeu reste fermé.
+
+## 🛠️ Technique
+
+- 100 % navigateur : HTML, CSS, JavaScript (modules ES, Canvas, Web Audio), aucune dépendance à installer.
+- Pensé pour **ordinateur et vidéoprojecteur** (pas de version téléphone).
+- Multijoueur : un petit serveur Python sur le PC du formateur, les joueurs se connectent par le navigateur.
+
+---
+
+<div align="center">
+
+**Exercice, exercice, exercice.**
+
+*Outil pédagogique : il ne remplace ni la doctrine en vigueur ni l'encadrement d'un formateur.*
+
+</div>
