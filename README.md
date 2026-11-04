@@ -69,7 +69,7 @@ De 15 à 150 victimes, tirées au hasard à chaque partie — ou rejouez exactem
 
 ## 🔐 Contenu protégé
 
-Les fiches et le tri attendu sont **chiffrés (AES-256)** : le jeu est public, mais les cas cliniques ne se lisent qu'avec le **code d'accès fourni par le formateur**. Sans code, le jeu reste fermé.
+Les fiches et le tri attendu sont **chiffrés (AES-256)** : le jeu est public, mais les cas cliniques ne se lisent qu'avec le **code d'accès fourni par le formateur**. Sans code, les fiches restent illisibles.
 
 ## 🛠️ Technique
 
