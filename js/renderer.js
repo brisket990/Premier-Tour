@@ -98,10 +98,19 @@ function drawCard(ctx, v, hovered, t) {
     ctx.stroke();
   }
 
-  // garrot en place : bande noire en travers du bas de la carte
+  // garrot en place : sangle en travers du bas de la carte, tige rouge au milieu
+  //  (dessinée comme un garrot, pour ne pas ressembler à un défaut d'affichage)
   if (v.garroted) {
-    ctx.fillStyle = '#111';
-    ctx.fillRect(-w / 2, h / 2 - w * 0.2, w, w * 0.1);
+    const y = h / 2 - w * 0.22, bh = w * 0.1;
+    ctx.fillStyle = '#121212';
+    ctx.fillRect(-w / 2 - w * 0.04, y, w * 1.08, bh);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = w * 0.012;
+    ctx.strokeRect(-w / 2 - w * 0.04, y, w * 1.08, bh);
+    ctx.fillStyle = '#d32f2f';                              // tige de serrage
+    ctx.fillRect(-w * 0.2, y + bh * 0.25, w * 0.4, bh * 0.5);
+    ctx.fillStyle = '#ffb300';                              // étiquette horaire
+    ctx.fillRect(w * 0.26, y - bh * 0.15, w * 0.12, bh * 1.3);
   }
   // au moins un geste réalisé : pastille blanche "+"
   if (v.careLog.length) {
@@ -159,6 +168,7 @@ function drawTooltip(ctx, v, mouse, camera, note) {
   const lines = [v.id];
   if (v.assignedTriage) lines.push(TRIAGE[v.assignedTriage].label);
   else lines.push(v.seenAt != null ? 'Vue — non triée' : 'Non examinée');
+  if (v.garroted) lines.push('Garrot en place');
   if (v.status === STATUS.DEAD) lines.push('✝ Décédée');
   else if (v.seenAt != null && v.evo.stage > v.evo.seenStage) lines.push('⚠ État modifié : réévaluer');
   if (note) lines.push(note);
