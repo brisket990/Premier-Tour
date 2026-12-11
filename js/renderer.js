@@ -61,8 +61,11 @@ function drawCard(ctx, v, hovered, t) {
   ctx.scale(s, s);
 
   // ombre portée (rectangle décalé : bien plus rapide que shadowBlur ×150)
-  ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  ctx.fillRect(-w / 2 + w * 0.05, -h / 2 + w * 0.07, w, h);
+  //  deux couches légères et peu décalées : ombre douce, pas de « cadre noir » sous la carte
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(-w / 2 + w * 0.045, -h / 2 + w * 0.06, w, h);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.fillRect(-w / 2 + w * 0.02, -h / 2 + w * 0.03, w, h);
 
   // face cachée tant que la victime n'a pas été examinée
   const face = v.seenAt == null && v.back ? v.back : v.thumb;
