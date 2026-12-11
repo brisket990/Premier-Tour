@@ -320,7 +320,7 @@ async function boot() {
       w.id = 'db-warn'; w.className = 'dbw';
       w.innerHTML = `<div class="dbw-card" role="alertdialog" aria-modal="true" aria-labelledby="dbw-t">
         <h2 id="dbw-t">⚠ Bilan en cours de partie</h2>
-        <p>SMUR-Tri est une <b>simulation d'entraînement</b>. Le bilan affiche <b>les réponses</b> : tri attendu, gestes indiqués, évolution de chaque victime.</p>
+        <p>L'Heure d'Or est une <b>simulation d'entraînement</b>. Le bilan affiche <b>les réponses</b> : tri attendu, gestes indiqués, évolution de chaque victime.</p>
         <p>Le consulter pendant l'exercice fausse vos décisions et <b>gâche grandement l'expérience</b> : on n'apprend plus à trier, on recopie. Le chrono continue de tourner.</p>
         <p class="muted small">Conseil : terminez l'exercice, le bilan s'ouvre tout seul à la fin.</p>
         <label class="dbw-ok"><input type="checkbox" /> Ne plus me prévenir pendant cette partie</label>

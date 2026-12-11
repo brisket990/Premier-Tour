@@ -44,7 +44,7 @@ export const CONFIG = {
   //         'auto'      = PNG si présente, sinon fiche générée
   //  templatesDir : vos fiches vierges modele-homme.jpg, modele-femme.jpg, modele-enfant.jpg, modele-bebe.jpg
   //  (bébé < 3 ans, enfant < 13 ans, sinon selon le sexe)
-  cards: { mode: 'generated', title: 'SMUR BEAUJON', templatesDir: 'img/fiches/' },
+  cards: { mode: 'generated', title: 'L\'HEURE D\'OR', templatesDir: 'img/fiches/' },
 
   // --- Sac médical : gestes du premier tour ---
   //  initial / logistics = valeurs par défaut ; chaque scenario.json peut définir

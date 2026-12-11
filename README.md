@@ -1,12 +1,14 @@
 <div align="center">
 
-# 🚑 SMUR-Tri
+# 🚑 L'Heure d'Or
+
+#### — Premier Tour —
 
 ### Simulation de tri en afflux massif de victimes
 
 **Premier tour de catégorisation · UD · UA · UR · Impliqué**
 
-*Formation Situations Sanitaires Exceptionnelles — SMUR Beaujon · Groupe SSE SAMU 92*
+*Formation aux Situations Sanitaires Exceptionnelles*
 
 [![Jouer](https://img.shields.io/badge/▶_Jouer-en_ligne-d32f2f?style=for-the-badge)](https://brisket990.github.io/SMUR-Tri/)
 &nbsp;

@@ -933,3 +933,6 @@ body.editor-open { overflow: hidden; }
 .evac-buttons button.needs-triage { opacity: .55; }
 .triage-hotspots.flash .hs { animation: hs-flash .45s ease-in-out 3; }
 @keyframes hs-flash { 50% { border-color: #ffb300; box-shadow: 0 0 0 4px #ffb300, 0 0 22px 8px rgba(255,179,0,.7); } }
+
+/* Titre du jeu : L'Heure d'Or — Premier Tour */
+.menu-kicker { display: block; margin-top: 2px; font-size: .42em; letter-spacing: .22em; text-transform: uppercase; color: var(--red); font-weight: 700; }
