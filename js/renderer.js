@@ -3,6 +3,7 @@
 // ============================================================
 
 import { TRIAGE, STATUS } from './config.js';
+import { figuresOn, drawFigure } from './figures.js';
 
 export function createRenderer(canvas, camera, cfg) {
   const ctx = canvas.getContext('2d');
@@ -30,12 +31,13 @@ export function createRenderer(canvas, camera, cfg) {
     if (state.ui.debugZones) drawZones(ctx, state);
 
     let hovered = null;
+    const draw = figuresOn() ? drawFigure : drawCard;   // cartes ou personnages (touche V)
     for (const v of state.victims) {
       if (v.evac?.state === 'pma') continue;           // prise en charge au PMA : plus sur le plan
       if (v.id === state.ui.hoveredId) { hovered = v; continue; }
-      drawCard(ctx, v, false, timeSec);
+      draw(ctx, v, false, timeSec);
     }
-    if (hovered) drawCard(ctx, hovered, true, timeSec); // toujours au-dessus
+    if (hovered) draw(ctx, hovered, true, timeSec);     // toujours au-dessus
 
     // 3. écran : lampe de poche puis infobulle
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

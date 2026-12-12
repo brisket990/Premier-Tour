@@ -35,6 +35,7 @@ import { primeCinematic, playCinematic, musicCtl } from './cinematique.js';
 import { createMusic } from './musique.js';
 import { showControls } from './controls.js';
 import { setupMobile, setupCloseOnBackdrop } from './mobile.js';
+import { setupViewToggle } from './figures.js';
 import { createMixer } from './mixer.js';
 import { startMeasure, updateMeasures } from './vitals.js';
 import { setReal, realizeVictim } from './realmode.js';
@@ -57,6 +58,7 @@ const mobileFit = () => isMobile() ? { topReserve: 46, padding: 8 } : {};       
 async function boot() {
   setupMobile();
   setupCloseOnBackdrop();
+  setupViewToggle();
   const setProgress = (done, total, label) => {
     $('loading-bar').style.width = `${(100 * done) / total}%`;
     $('loading-text').textContent = label ?? `${done} / ${total} fiches`;

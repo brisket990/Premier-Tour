@@ -42,7 +42,7 @@ export const isLocal = (action) => LOCAL.has(action);
 export function woundLabel(m) {
   const where = REGION_LABEL[m.region] ?? m.region;
   let side = SIDE[m.side] ?? '';
-  if (side && FEM.has(where)) side += 'e';
+  if (side && FEM.has(where) && !side.endsWith('e')) side += 'e';   // droit → droite ; gauche reste gauche
   return `${KIND_LABEL[m.kind] ?? m.kind} · ${where}${side}${m.dos ? ' (dos)' : ''}`;
 }
 

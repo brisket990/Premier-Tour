@@ -1066,3 +1066,19 @@ body.mobile .care-close-mob { display: block; flex: none; position: sticky; top:
   body.mobile .care-panel { position: static; flex: 0 0 58%; height: auto; box-shadow: 0 -10px 24px rgba(0,0,0,.45); }
   body.mobile .care-close-mob { display: none; }
 }
+
+/* téléphone : menu des gestes d'une blessure en bas de l'écran, entièrement visible */
+body.mobile .modal-inner { position: relative; }
+body.mobile .wound-menu { position: absolute; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-height: 72%;
+  overflow-y: auto; overscroll-behavior: contain; z-index: 12; border-radius: 16px 16px 0 0; border-top-width: 4px;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -16px 40px rgba(0,0,0,.7); display: grid; gap: 8px; }
+body.mobile .wound-menu[hidden] { display: none; }
+body.mobile .wound-menu .wm-head { font-size: 16px; margin-bottom: 4px; }
+body.mobile .wound-menu .wm-x { font-size: 20px; padding: 2px 8px; }
+body.mobile .wound-menu [data-wcare] { font-size: 16px; padding: 12px 14px; }
+body.mobile .wound-menu .qty { font-size: 14px; }
+body.mobile .wound-spots .ws { min-width: 30px; }
+@media (orientation: landscape) { body.mobile .wound-menu { left: auto !important; right: 0; width: min(420px, 55vw); max-height: 100%; top: 0 !important; border-radius: 0; } }
+.hud-btn.hud-view { width: auto; margin: 8px 0 0 22px; padding: 4px 10px; font-size: 12px; }
+body.mobile #hud .hud-view { display: none; }
+body.mobile .wound-menu { align-content: start; }

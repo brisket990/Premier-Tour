@@ -59,6 +59,7 @@ export function setupMobile() {
   const act = (a) => {
     if (PANELS.includes(a)) return setPanel(panel() === a ? null : a);
     setPanel(null);
+    if (a === 'view') return;                         // bascule gérée par figures.js
     if (a === 'fs') isFs() ? exitFs() : enterFs();
     else if (a === 'debrief') document.getElementById('hud-debrief')?.click();
     else if (a === 'menu') document.querySelector('#hud .menu-back')?.click();
@@ -108,6 +109,14 @@ export function setupMobile() {
       if (sec) vm.dataset.sec = sec; else delete vm.dataset.sec;
       for (const b of tabs?.querySelectorAll('button') ?? []) b.setAttribute('aria-selected', String(b.dataset.sec === sec));
     };
+    // menu des gestes d'une blessure : sur téléphone, il sort de la carte (trop petite) et s'ouvre en bas de l'écran
+    const wm = document.getElementById('wound-menu');
+    const wmHome = wm?.parentElement;
+    const inner = vm.querySelector('.modal-inner');
+    const placeWm = () => { const to = isMobile() ? inner : wmHome; if (wm && to && wm.parentElement !== to) to.appendChild(wm); };
+    placeWm();
+    mq.addEventListener?.('change', placeWm);
+    if (wm) new MutationObserver(() => { if (!wm.hidden && isMobile()) setSec(null); }).observe(wm, { attributes: true, attributeFilter: ['hidden'] });
     // une fiche qui s'ouvre : panneaux du terrain fermés, fiche en grand
     new MutationObserver(() => { if (!vm.hidden) { setPanel(null); setSec(null); } }).observe(vm, { attributes: true, attributeFilter: ['hidden'] });
     tabs?.addEventListener('click', (e) => {
