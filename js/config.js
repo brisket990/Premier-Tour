@@ -86,6 +86,7 @@ export const CONFIG = {
   access: {
     keysSrc: 'data/keys.json',        // clé des fichiers, protégée par chaque code
     threatSrc: 'images/menace.png',   // image facultative ; sinon une carte "menace" est dessinée
+    openCode: 'ACCES-LIBRE',          // accès libre : utilisé quand aucun code n'est saisi (null = jeu verrouillé sans code)
     revealClicks: 3,                  // clics rapides sur la carte du menu pour faire apparaître le champ code
     decoys: [2, 3],                   // sans code : nombre de fiches leurres jouables (tiré entre les deux) avant la menace
   },

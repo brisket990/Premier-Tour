@@ -65,7 +65,11 @@ export function showMenu(scenarios) {
   tabs.find((t) => t.dataset.mode === 'mpap').hidden = !hasMpap;
   // ?mp=1 : ouvert par le serveur multijoueur → onglet Multi d'emblée
   const urlMp = new URLSearchParams(location.search).has('mp');
-  let mode = urlMp ? 'multi' : ({ mpap: hasMpap ? 'mpap' : 'jeu', multi: 'multi' }[store.get('smur.mode')] ?? 'jeu');
+  // Multi : caché (il faut le serveur du formateur) ; 3 clics rapides sur la carte le font apparaître, comme le code
+  const multiTab = tabs.find((t) => t.dataset.mode === 'multi');
+  const multiShown = urlMp || session.get('smur.multi.shown') === '1';
+  multiTab.hidden = !multiShown;
+  let mode = urlMp ? 'multi' : ({ mpap: hasMpap ? 'mpap' : 'jeu', multi: multiShown ? 'multi' : 'jeu' }[store.get('smur.mode')] ?? 'jeu');
 
   function fillSelect() {
     const list = scenarios.filter((s) => isMpap(s) === (mode === 'mpap'));
@@ -168,6 +172,8 @@ export function showMenu(scenarios) {
     if (clicks >= CONFIG.access.revealClicks) {
       clicks = 0;
       codeWrap.hidden = false;
+      multiTab.hidden = false;
+      session.set('smur.multi.shown', '1');
       code.focus();
     }
   });

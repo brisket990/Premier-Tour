@@ -36,6 +36,7 @@ import { createMusic } from './musique.js';
 import { showControls } from './controls.js';
 import { setupMobile, setupCloseOnBackdrop } from './mobile.js';
 import { setupViewToggle } from './figures.js';
+import { countGame, showCounter } from './counter.js';
 import { createMixer } from './mixer.js';
 import { startMeasure, updateMeasures } from './vitals.js';
 import { setReal, realizeVictim } from './realmode.js';
@@ -59,6 +60,7 @@ async function boot() {
   setupMobile();
   setupCloseOnBackdrop();
   setupViewToggle();
+  showCounter(document.getElementById('menu-counter'));
   const setProgress = (done, total, label) => {
     $('loading-bar').style.width = `${(100 * done) / total}%`;
     $('loading-text').textContent = label ?? `${done} / ${total} fiches`;
@@ -113,7 +115,8 @@ async function boot() {
   // 3. Le code déverrouille la clé des fichiers ; sans elle, rien n'est lisible
   let access = null;
   try {
-    access = await unlock(await fetchJSON(CONFIG.access.keysSrc), choice.code);
+    // accès libre : sans code saisi, le jeu complet s'ouvre (le champ code reste pour les codes formateurs)
+    access = await unlock(await fetchJSON(CONFIG.access.keysSrc), choice.code?.trim() ? choice.code : CONFIG.access.openCode);
   } catch (err) {
     console.warn('Déverrouillage impossible :', err);
   }
@@ -1016,6 +1019,7 @@ async function boot() {
   if (HOST) mpHost.splitBags();
   state.clock.running = !MPAP && !PLAYER;  // MPAP : le temps ne passe pas ; joueur réseau : temps de l'hôte
   logEvent(state, 'start', { scenario: scenario.id, real: REAL, mp: MP?.role ?? null });
+  countGame();                              // compteur de parties (appareil + total anonyme), MPAP compris
   if (!MPAP && !PLAYER) intro.start();
   // musique d'ambiance : après le fondu de la musique de la vidéo
   if (choice.ambience.music && !MPAP) setTimeout(() => { if (!state.over) music.start(scenario.dataId ?? scenario.id, 6); }, 1200);

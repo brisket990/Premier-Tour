@@ -1082,3 +1082,21 @@ body.mobile .wound-spots .ws { min-width: 30px; }
 .hud-btn.hud-view { width: auto; margin: 8px 0 0 22px; padding: 4px 10px; font-size: 12px; }
 body.mobile #hud .hud-view { display: none; }
 body.mobile .wound-menu { align-content: start; }
+
+/* portrait, un onglet ouvert : la fiche garde toute la largeur (on la fait défiler au doigt),
+   le panneau prend seulement la hauteur de son contenu */
+@media (orientation: portrait) {
+  body.mobile #victim-modal[data-sec] .modal-body { display: block; overflow-y: auto; overscroll-behavior: contain; container-type: normal; padding: 4px 6px; }
+  body.mobile #victim-modal[data-sec] .flip { width: 100%; margin: 0 auto; }
+  body.mobile .care-panel { flex: 0 1 auto; max-height: 46%; }
+  body.mobile .care-panel .care-sec { padding-bottom: 8px; }
+  body.mobile .care-panel h3 { margin-bottom: 4px; }
+  body.mobile .care-panel .care-buttons button { padding: 7px 10px; font-size: 14px; }
+  body.mobile .care-panel .pos-buttons button { padding: 4px 8px; font-size: 13px; min-height: 0; }
+  body.mobile .care-panel .pos-ico { width: 40px; height: 20px; }
+}
+.menu-counter { margin: 4px 0 0; font-size: 12.5px; color: #9fb3c8; letter-spacing: .02em; }
+.menu-counter::before { content: '🎲 '; }
+.menu-counter[hidden] { display: none; }
+.mode-switch:has(.mode-tab[data-mode="multi"][hidden]) { --tabs: 2; }
+.mode-switch:has(.mode-tab[data-mode="multi"][hidden]):has(.mode-tab[data-mode="mpap"][hidden]) { --tabs: 1; }
