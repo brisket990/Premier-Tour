@@ -12,6 +12,7 @@
 
   <!-- HUD -->
   <aside id="hud">
+    <button type="button" id="hud-close-mob" class="mob-only" aria-label="Fermer le tableau de bord">✕ Fermer</button>
     <!-- colonne 1 (à côté de la salle) : équipes sur place et évacuation -->
     <div id="hud-col-b" class="hud-col scroll-hint">
     <section id="hud-smur-block" class="hud-block" hidden>
@@ -34,20 +35,39 @@
       <h2>Sac médical</h2>
       <ul id="hud-inventory"></ul>
     </section>
-    <section class="hud-block">
+    <section class="hud-block hud-tri">
       <h2>Tri</h2>
       <ul id="hud-triage" class="triage-stats"></ul>
     </section>
-    <section class="hud-block muted small">
+    <section class="hud-block muted small hud-keys">
       Glisser : déplacer · Molette : zoom<br />
       F : recadrer · C : centrer sur l'équipe<br />
       N : nouvelle partie · M : menu du son<br />
       H : aide / légende<br />
       D : mode calibrage zones
-      <div id="hud-seed" style="margin-top:6px"></div>
+    </section>
+    <section class="hud-block muted small hud-seed-block">
+      <div id="hud-seed"></div>
     </section>
     </div>
   </aside>
+
+  <!-- Téléphone : barre du haut (chrono + boutons à la place du clavier) -->
+  <nav id="mob-bar" class="mob-bar" aria-label="Commandes">
+    <button type="button" data-mob="hud" class="mob-bag" aria-expanded="false" title="Sac, évacuation, équipes, tri" aria-label="Ouvrir le sac">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="2.5" y="6" width="19" height="14.5" rx="2.5" fill="#c62828" stroke="currentColor" stroke-width="1.4"/><path d="M12 9.5v7.5M8.25 13.25h7.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+    <button type="button" data-mob="radio" class="mob-radio" aria-expanded="false" title="Bilan radio : UD, UA, UR, impliqués" aria-label="Ouvrir le bilan radio">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7.5 6.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="5" y="7" width="12" height="15" rx="2.2" fill="#2b3240" stroke="currentColor" stroke-width="1.4"/><rect x="7.3" y="9.3" width="7.4" height="4.2" rx=".8" fill="#9ccc65"/><circle cx="8.6" cy="16.4" r="1.1" fill="#e53935"/><circle cx="11" cy="16.4" r="1.1" fill="#fbc02d"/><circle cx="13.4" cy="16.4" r="1.1" fill="#43a047"/><path d="M8 19.3h6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M18.6 9.5a4 4 0 0 1 0 5M20.6 7.8a6.5 6.5 0 0 1 0 8.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span class="mob-badge" hidden></span>
+    </button>
+    <span class="mob-stat"><b class="mob-clock">00:00</b></span>
+    <button type="button" data-mob="f" title="Voir tout le plan">⤢</button>
+    <button type="button" data-mob="c" title="Centrer sur l'équipe">◎</button>
+    <button type="button" data-mob="m" title="Son">🔊</button>
+    <button type="button" data-mob="h" title="Aide et légende">?</button>
+    <button type="button" data-mob="debrief" class="mob-debrief" title="Bilan">Bilan</button>
+  </nav>
 
   <!-- Mode MPAP : barre minimale (pas de compteurs) -->
   <div id="mpap-bar" class="mpap-bar" hidden>

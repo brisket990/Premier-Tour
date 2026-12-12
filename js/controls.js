@@ -28,7 +28,29 @@ export function showControls({ mpap = false } = {}) {
   return new Promise((resolve) => {
     const box = document.createElement('div');
     box.className = 'ct';
-    box.innerHTML = `
+    const touch = document.body.classList.contains('mobile');
+    box.innerHTML = touch ? `
+      <div class="ct-card ct-touch" role="dialog" aria-modal="true" aria-labelledby="ct-title">
+        <h2 id="ct-title">Les commandes, avant de commencer</h2>
+        <div class="ct-zoom"><span class="ct-zoom-ico">🔍</span> <b>Pincez à deux doigts pour zoomer</b> : les fiches sont petites vues de loin.</div>
+        <ul class="ct-list">
+          <li><span class="ct-tag ct-tag-left">Toucher</span> ${mpap ? 'une carte : l’ouvrir' : 'une fiche : l’examiner (ou s’y rendre si elle est loin)'}</li>
+          ${mpap ? '<li><span class="ct-tag ct-tag-left">Glisser une carte</span> la déplacer (dégager les corps)</li>' : '<li><span class="ct-tag ct-tag-left">Toucher</span> le plan : y déplacer l’équipe</li>'}
+          <li><span class="ct-tag ct-tag-left">Glisser</span> le plan : déplacer la vue</li>
+          <li><span class="ct-tag ct-tag-wheel">Pincer</span> zoomer / dézoomer</li>
+        </ul>
+        <ul class="ct-keys ct-mob-keys">
+          ${mpap ? '' : '<li><span class="ct-caps"><kbd class="ct-key"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="2.5" y="6" width="19" height="14.5" rx="2.5" fill="#c62828" stroke="currentColor" stroke-width="1.4"/><path d="M12 9.5v7.5M8.25 13.25h7.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></kbd></span> le sac : matériel, évacuation, équipes, tri</li>'}
+          <li><span class="ct-caps"><kbd class="ct-key">⤢</kbd></span> voir tout le plan</li>
+          ${mpap ? '' : '<li><span class="ct-caps"><kbd class="ct-key">◎</kbd></span> recentrer sur votre équipe</li>'}
+          <li><span class="ct-caps"><kbd class="ct-key">?</kbd></span> aide et légende</li>
+        </ul>
+        <p class="ct-tip">Plus confortable téléphone tenu à l’horizontale.</p>
+        <div class="ct-foot">
+          <label class="ct-never"><input type="checkbox" /> Ne plus afficher ce rappel</label>
+          <button type="button" class="ct-go">C'est parti ▸</button>
+        </div>
+      </div>` : `
       <div class="ct-card" role="dialog" aria-modal="true" aria-labelledby="ct-title">
         <h2 id="ct-title">Les commandes, avant de commencer</h2>
         <div class="ct-zoom"><span class="ct-zoom-ico">🔍</span> <b>Zoomez sur le plan avec la molette</b> : les fiches sont petites vues de loin.</div>

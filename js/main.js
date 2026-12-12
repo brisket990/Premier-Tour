@@ -33,6 +33,7 @@ import { createIntro } from './intro.js';
 import { primeCinematic, playCinematic, musicCtl } from './cinematique.js';
 import { createMusic } from './musique.js';
 import { showControls } from './controls.js';
+import { setupMobile } from './mobile.js';
 import { createMixer } from './mixer.js';
 import { startMeasure, updateMeasures } from './vitals.js';
 import { setReal, realizeVictim } from './realmode.js';
@@ -48,9 +49,12 @@ import { generatedCardURL } from './cardgen.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const hudWidth = () => (document.getElementById('hud')?.offsetWidth ?? 540) + 24; // largeur du tableau de bord (2 colonnes), laissée libre au recadrage
+const isMobile = () => document.body.classList.contains('mobile');
+const hudWidth = () => isMobile() ? 0 : (document.getElementById('hud')?.offsetWidth ?? 540) + 24; // largeur du tableau de bord (2 colonnes), laissée libre au recadrage
+const mobileFit = () => isMobile() ? { topReserve: 46, padding: 8 } : {};               // téléphone : barre du haut, marges réduites
 
 async function boot() {
+  setupMobile();
   const setProgress = (done, total, label) => {
     $('loading-bar').style.width = `${(100 * done) / total}%`;
     $('loading-text').textContent = label ?? `${done} / ${total} fiches`;
@@ -272,7 +276,7 @@ async function boot() {
   const camera = new Camera();
   const renderer = createRenderer(canvas, camera, CONFIG);
   renderer.resize();
-  camera.fit(plan.w, plan.h, { rightReserve: MPAP ? 0 : hudWidth() });
+  camera.fit(plan.w, plan.h, { rightReserve: MPAP ? 0 : hudWidth(), ...mobileFit() });
 
   // Équipe SMUR (périmètre d'action) et évacuation vers le PMA
   const team = createTeam(state, scenario, plan);
@@ -765,11 +769,13 @@ async function boot() {
   $('quit-yes').addEventListener('click', () => newGame());
   quit.addEventListener('click', (e) => { if (e.target === quit) quit.hidden = true; });
   addEventListener('keydown', (e) => { if (!quit.hidden && e.key === 'Escape') { e.stopImmediatePropagation(); quit.hidden = true; } }, true);
-  $('mpap-fit').addEventListener('click', () => camera.fit(plan.w, plan.h, { rightReserve: MPAP ? 0 : hudWidth() }));
+  $('mpap-fit').addEventListener('click', () => camera.fit(plan.w, plan.h, { rightReserve: MPAP ? 0 : hudWidth(), ...mobileFit() }));
   $('mpap-debrief').addEventListener('click', () => debrief.open());
 
   addEventListener('resize', () => {
+    const wasFit = Math.abs(camera.zoom - camera.fitZoom) < 1e-6;
     renderer.resize();
+    if (isMobile() && wasFit) camera.fit(plan.w, plan.h, { rightReserve: 0, ...mobileFit() });   // rotation du téléphone : on recadre
     camera.clamp();
   });
   addEventListener('keydown', (e) => {
@@ -782,7 +788,7 @@ async function boot() {
     if (e.key === 'c' || e.key === 'C') { camera.x = team.team.x; camera.y = team.team.y; camera.clamp(); }
     // N : nouvelle partie avec une nouvelle disposition
     if (e.key === 'n' || e.key === 'N') newGame();
-    if (e.key === 'f' || e.key === 'F') camera.fit(plan.w, plan.h, { rightReserve: MPAP ? 0 : hudWidth() });
+    if (e.key === 'f' || e.key === 'F') camera.fit(plan.w, plan.h, { rightReserve: MPAP ? 0 : hudWidth(), ...mobileFit() });
     if (e.key === 'd' || e.key === 'D') {
       state.ui.debugZones = !state.ui.debugZones;
       $('debug-coords').hidden = !state.ui.debugZones;

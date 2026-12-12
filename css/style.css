@@ -936,3 +936,106 @@ body.editor-open { overflow: hidden; }
 
 /* Titre du jeu : L'Heure d'Or — Premier Tour */
 .menu-kicker { display: block; margin-top: 2px; font-size: .42em; letter-spacing: .22em; text-transform: uppercase; color: var(--red); font-weight: 700; }
+
+/* ============================================================
+   Téléphone (body.mobile, posé par js/mobile.js) — l'ordinateur ne change pas
+   ============================================================ */
+.mob-only, .mob-bar { display: none; }
+#board { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+body.mobile .mob-only { display: block; }
+body.mobile .hud-keys { display: none; }
+
+/* barre du haut */
+body.mobile .mob-bar { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 6; height: 46px;
+  align-items: center; gap: 6px; padding: 5px max(8px, env(safe-area-inset-right)) 5px max(8px, env(safe-area-inset-left));
+  background: rgba(14,16,21,.92); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
+body.mobile.mpap .mob-bar { display: none; }
+.mob-bar button { flex: none; min-width: 38px; height: 36px; padding: 0 10px; font: 600 17px system-ui, sans-serif; color: var(--text);
+  background: #1c2029; border: 1px solid var(--line); border-radius: 9px; touch-action: manipulation; }
+.mob-bar button[aria-expanded="true"] { background: #2d3442; border-color: #5b6b8c; }
+.mob-bar .mob-debrief { font-size: 14px; }
+.mob-stat { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; }
+.mob-clock { font: 600 20px/1 ui-monospace, "SF Mono", Consolas, monospace; }
+.mob-left { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 400px) { .mob-bar { gap: 4px; } .mob-bar button { min-width: 34px; padding: 0 7px; } .mob-left { display: none; } }
+
+/* tableau de bord : replié par défaut, panneau à la demande */
+body.mobile #hud { display: none; }
+body.mobile.hud-open #hud { display: flex; flex-direction: column; gap: 0; z-index: 7; top: 46px; right: 0; left: 0; bottom: 0;
+  overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-top: 1px solid var(--line);
+  padding: 8px max(10px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+body.mobile.hud-open.mpap #hud { display: none; }
+body.mobile #hud .hud-col { width: auto; max-height: none; overflow: visible; border: 0; border-radius: 0; padding: 4px 4px 10px; background: none; }
+body.mobile #hud-col-a { order: 0; } body.mobile #hud-col-b { order: 1; border-top: 1px solid var(--line); padding-top: 12px; }
+body.mobile #hud .scroll-more { display: none; }
+body.mobile #hud-close-mob { position: sticky; top: 0; z-index: 1; align-self: flex-end; margin-bottom: 4px; padding: 7px 14px; font-size: 14px; }
+body.mobile #hud ul { font-size: 15px; }
+body.mobile #hud li { padding: 4px 0; }
+/* paysage : panneau à droite, le plan reste visible à gauche */
+@media (orientation: landscape) {
+  body.mobile.hud-open #hud { left: auto; width: min(400px, 62vw); border-left: 1px solid var(--line); box-shadow: -12px 0 30px rgba(0,0,0,.5); }
+}
+
+/* menu et écrans pleins */
+body.mobile .menu { padding: 10px; }
+@media (max-width: 640px) { .menu-fields { width: 100%; } .menu-card { padding: 16px; gap: 14px; } }
+body.mobile .menu-fields input:not([type=range]), body.mobile select { font-size: 16px; } /* pas de zoom auto d'iOS au focus */
+
+/* fiche victime : plein écran */
+body.mobile .modal-inner { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; border: 0; }
+body.mobile .modal-inner header { padding: 6px 10px; }
+body.mobile button, body.mobile .hud-btn { touch-action: manipulation; }
+.ct-touch .ct-mob-keys { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ct-touch .ct-caps { min-width: 44px; }
+.ct-tip { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+body.mobile .ct { padding: 8px; }
+body.mobile .ct-card { padding: 16px; max-height: calc(100dvh - 16px); }
+@media (max-width: 640px) {
+  .mode-switch { grid-auto-columns: minmax(0, 1fr); }
+  .mode-tab { flex-direction: column; gap: 4px; padding: 8px 4px; text-align: center; }
+  .mode-ico { width: 26px; height: 26px; }
+  .mode-txt small { display: none; }
+}
+body.mobile .ct-zoom { display: block; }
+.mob-bar .mob-bag { display: inline-grid; place-items: center; padding: 0 8px; }
+.mob-bag svg { width: 24px; height: 24px; }
+body.mobile.hud-open .mob-bag { color: #ffd54f; }
+@media (max-width: 640px) { .menu-fields > * { min-width: 0; } .menu-fields select { max-width: 100%; } }
+
+/* le sac (téléphone) : sac d'abord, puis évacuation, équipes, tri ; chrono déjà dans la barre */
+body.mobile.hud-open #hud { z-index: 9; align-items: stretch; }
+body.mobile .mob-bar { z-index: 8; }
+body.mobile #hud .hud-col { display: contents; }
+body.mobile #hud .hud-block { order: 10; margin: 0; padding: 12px 4px; border-top: 1px solid var(--line); }
+body.mobile #hud-close-mob { order: 0; }
+body.mobile #hud-col-a > .hud-block:nth-child(1) { order: 1; border-top: 0; padding-top: 0; }
+body.mobile #hud-col-a > .hud-block:nth-child(1) h2, body.mobile #hud-clock { display: none; }
+body.mobile #hud-col-a > .hud-block:nth-child(1) .clock-row { margin-left: 0; justify-content: flex-start; }
+body.mobile #hud-reinf { margin-left: 0; margin-top: 6px; }
+body.mobile #hud-col-a > .hud-block:nth-child(2) { order: 2; }
+body.mobile #hud-col-b > .hud-block:nth-child(2) { order: 3; }
+body.mobile #hud-col-b > #hud-smur-block { order: 4; }
+body.mobile #hud-col-a > .hud-block:nth-child(3) { order: 5; }
+body.mobile #hud-col-a > .hud-block.mob-only { order: 6; }
+body.mobile #hud-col-a > .hud-seed-block { order: 7; }
+body.mobile #hud-smur-block[hidden] { display: none; }
+body.mobile #hud-close-mob { position: sticky; top: 0; }
+@media (max-width: 640px) { .menu-fields select { width: 100%; } .menu-desc { display: block; } }
+body.mobile.hud-open #hud { background: #0e1016; }
+body.mobile .hud-seed-block { display: none !important; }
+/* sac : tout sauf le tri */
+body.mobile[data-panel="bag"] #hud .hud-tri { display: none; }
+/* radio : seulement le tri, en petit menu sous l'icône */
+body.mobile[data-panel="radio"] #hud .hud-block:not(.hud-tri), body.mobile[data-panel="radio"] #hud-close-mob { display: none; }
+body.mobile.hud-open[data-panel="radio"] #hud { left: 8px; right: auto; bottom: auto; top: 52px; width: min(290px, calc(100vw - 16px));
+  border: 1px solid #3a4152; border-radius: 12px; box-shadow: 0 14px 36px rgba(0,0,0,.6); padding: 10px 12px; }
+body.mobile[data-panel="radio"] #hud .hud-tri { border-top: 0; padding: 0; }
+body.mobile[data-panel="radio"] #hud .hud-tri h2::after { content: ' · bilan radio'; text-transform: none; letter-spacing: 0; }
+.mob-radio { position: relative; display: inline-grid; place-items: center; padding: 0 8px; }
+.mob-radio svg { width: 24px; height: 24px; }
+.mob-badge { position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: #fbc02d; color: #111; font: 800 11px/18px system-ui, sans-serif; text-align: center; }
+.mob-badge[hidden] { display: none; }
+body.mobile[data-panel="radio"] .mob-radio, body.mobile[data-panel="bag"] .mob-bag { background: #2d3442; border-color: #5b6b8c; }
+body.mobile #hud #hud-debrief { display: none; }

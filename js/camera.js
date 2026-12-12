@@ -21,15 +21,16 @@ export class Camera {
   }
 
   // Recadre pour voir toute la salle (en laissant la place du HUD à droite).
-  fit(planW, planH, { padding = 24, rightReserve = 0 } = {}) {
+  fit(planW, planH, { padding = 24, rightReserve = 0, topReserve = 0 } = {}) {
     this.bounds = { w: planW, h: planH };
-    const availW = this.vw - rightReserve - padding * 2;
-    const availH = this.vh - padding * 2;
+    if (rightReserve > this.vw * 0.6) rightReserve = 0;        // petit écran : le HUD se replie, pas de réserve
+    const availW = Math.max(40, this.vw - rightReserve - padding * 2);
+    const availH = Math.max(40, this.vh - topReserve - padding * 2);
     this.fitZoom = Math.min(availW / planW, availH / planH);
     this.zoom = this.fitZoom;
     // centrer le plan dans la zone libre (à gauche du HUD)
     this.x = planW / 2 + rightReserve / 2 / this.zoom;
-    this.y = planH / 2;
+    this.y = planH / 2 - topReserve / 2 / this.zoom;
   }
 
   worldToScreen(wx, wy) {
