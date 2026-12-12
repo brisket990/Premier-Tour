@@ -2,7 +2,14 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0e1016" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="L'Heure d'Or" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
   <title>L'Heure d'Or — Premier Tour</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -66,6 +73,7 @@
     <button type="button" data-mob="c" title="Centrer sur l'équipe">◎</button>
     <button type="button" data-mob="m" title="Son">🔊</button>
     <button type="button" data-mob="h" title="Aide et légende">?</button>
+    <button type="button" data-mob="fs" class="mob-fs" title="Plein écran" hidden>⛶</button>
     <button type="button" data-mob="debrief" class="mob-debrief" title="Bilan">Bilan</button>
   </nav>
 
@@ -128,7 +136,9 @@
             <button id="evo-ok">Compris</button>
           </div>
         </div>
+        <button type="button" id="care-toggle" class="care-toggle" aria-expanded="false">🩹 Gestes · constantes</button>
         <aside class="care-panel">
+          <button type="button" id="care-close-mob" class="care-close-mob">Revoir la fiche en grand</button>
           <div class="care-col scroll-hint">
           <h3>Gestes</h3>
           <div id="care-buttons" class="care-buttons"></div>

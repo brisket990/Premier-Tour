@@ -35,15 +35,39 @@ export function setupMobile() {
     const act = b.dataset.mob;
     if (act === 'hud') setPanel(panel() === 'bag' ? null : 'bag');
     else if (act === 'radio') setPanel(panel() === 'radio' ? null : 'radio');
+    else if (act === 'fs') (isFs() ? exitFs() : enterFs());
     else if (act === 'debrief') { setPanel(null); document.getElementById('hud-debrief')?.click(); }
     else { if (act !== 'm') setPanel(null); press(act); }            // f, c, h, m
   });
   document.getElementById('hud-close-mob')?.addEventListener('click', () => setPanel(null));
   // toucher le plan referme la radio (petit menu), pas le sac
   document.getElementById('board')?.addEventListener('pointerdown', () => { if (panel() === 'radio') setPanel(null); });
-  // une fiche qui s'ouvre referme le panneau (sinon il la masque en partie)
+  // une fiche qui s'ouvre referme le panneau (sinon il la masque en partie) et s'ouvre en grand, gestes repliés
   const vm = document.getElementById('victim-modal');
-  if (vm) new MutationObserver(() => { if (!vm.hidden) setPanel(null); }).observe(vm, { attributes: true, attributeFilter: ['hidden'] });
+  const careToggle = document.getElementById('care-toggle');
+  const setCare = (open) => { vm.classList.toggle('care-open', open); careToggle?.setAttribute('aria-expanded', String(open)); };
+  if (vm) new MutationObserver(() => { if (!vm.hidden) { setPanel(null); setCare(false); } }).observe(vm, { attributes: true, attributeFilter: ['hidden'] });
+  careToggle?.addEventListener('click', () => setCare(true));
+  document.getElementById('care-close-mob')?.addEventListener('click', () => setCare(false));
+
+  // plein écran : bouton ⛶, et automatiquement au lancement d'une partie sur téléphone
+  const root = document.documentElement;
+  const fsOk = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const enterFs = () => {
+    if (!fsOk || isFs()) return;
+    try { (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen())?.catch?.(() => {}); } catch { /* refusé */ }
+  };
+  const exitFs = () => { try { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); } catch { /* déjà sorti */ } };
+  const fsBtn = bar.querySelector('[data-mob="fs"]');
+  if (fsBtn) {
+    fsBtn.hidden = !fsOk;
+    const syncFs = () => { fsBtn.textContent = isFs() ? '🗗' : '⛶'; fsBtn.title = isFs() ? 'Quitter le plein écran' : 'Plein écran'; };
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    syncFs();
+  }
+  document.getElementById('menu-form')?.addEventListener('submit', () => { if (document.body.classList.contains('mobile')) enterFs(); }, true);
 
   // chrono recopié dans la barre ; pastille « non triées » sur la radio
   const clock = document.getElementById('hud-clock');

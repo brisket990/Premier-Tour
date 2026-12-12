@@ -1039,3 +1039,37 @@ body.mobile[data-panel="radio"] #hud .hud-tri h2::after { content: ' · bilan ra
 .mob-badge[hidden] { display: none; }
 body.mobile[data-panel="radio"] .mob-radio, body.mobile[data-panel="bag"] .mob-bag { background: #2d3442; border-color: #5b6b8c; }
 body.mobile #hud #hud-debrief { display: none; }
+
+/* ---------- Téléphone : fiche victime en grand, gestes à la demande ---------- */
+.care-toggle, .care-close-mob { display: none; }
+body.mobile .modal-main { position: relative; }
+body.mobile .modal-body { padding: 4px; }
+body.mobile .care-panel { display: none; position: absolute; z-index: 6; background: #0e1016; max-height: none; }
+body.mobile #victim-modal.care-open .care-panel { display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start;
+  left: 0; right: 0; bottom: 0; height: 66%; border-top: 1px solid #3a4152; border-left: 0; box-shadow: 0 -14px 30px rgba(0,0,0,.6); overflow-y: auto; }
+body.mobile .care-panel .care-col { width: 50%; overflow: visible; }
+body.mobile .care-panel .scroll-more { display: none; }
+body.mobile .care-toggle { display: block; position: absolute; z-index: 5; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  padding: 11px 18px; border-radius: 999px; border: 1px solid #5b6b8c; background: #1f2633; color: var(--text); font: 700 15px system-ui, sans-serif;
+  box-shadow: 0 8px 24px rgba(0,0,0,.6); white-space: nowrap; touch-action: manipulation; }
+body.mobile #victim-modal.care-open .care-toggle { display: none; }
+body.mobile .care-close-mob { display: block; flex: 0 0 100%; position: sticky; top: 0; z-index: 1; padding: 9px; margin: 0; border: 0; border-bottom: 1px solid var(--line);
+  border-radius: 0; background: #161a22; color: var(--text); font: 700 14px system-ui, sans-serif; }
+@media (orientation: landscape) {
+  body.mobile #victim-modal.care-open .care-panel { left: auto; top: 0; height: auto; width: min(560px, 64vw); border-top: 0; border-left: 1px solid #3a4152;
+    box-shadow: -14px 0 30px rgba(0,0,0,.6); }
+  body.mobile .care-toggle { left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; }
+  /* en paysage la hauteur est rare : l'en-tête flotte au-dessus, la fiche prend toute la hauteur */
+  body.mobile #victim-modal .modal-inner header { position: absolute; top: 0; left: 0; right: 0; z-index: 4; border: 0; background: none; pointer-events: none; }
+  body.mobile #victim-modal .modal-inner header > * { pointer-events: auto; }
+  body.mobile #victim-modal #modal-title { max-width: 30vw; background: rgba(14,16,22,.85); padding: 4px 8px; border-radius: 8px; font-size: 13px; }
+}
+body.mobile .mob-fs[hidden] { display: none; }
+body.mobile .mob-bar { height: calc(46px + env(safe-area-inset-top)); padding-top: calc(5px + env(safe-area-inset-top)); }
+body.mobile.hud-open #hud { top: calc(46px + env(safe-area-inset-top)); }
+@media (orientation: landscape) {
+  body.mobile #victim-modal.care-open .modal-body { margin-right: min(560px, 64vw); }   /* la fiche reste visible à gauche des gestes */
+  body.mobile .care-close-mob::before { content: '▸ '; }
+}
+body.mobile .care-close-mob { font-size: 14px; }
+@media (orientation: landscape) { body.mobile #victim-modal.care-open #modal-title { display: none; } }

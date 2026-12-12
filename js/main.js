@@ -2,6 +2,7 @@
 //  Point d'entrée : chargement → construction de l'état → boucle
 // ============================================================
 
+import { setGamePauser } from './background.js';   // en premier : recense les sons dès leur création
 import { CONFIG, STATUS } from './config.js';
 import { createRng } from './rng.js';
 import { loadImage, fetchJSON, makeThumb, mapPool, placeholderCard, placeholderPlan } from './assets.js';
@@ -249,6 +250,11 @@ async function boot() {
   const player = { name: choice.name, authorized, label: access?.label ?? null };
   const state = createGameState({ plan, zones, victims, stock, player });
   state.clock.running = false;           // démarre à l'engagement (fin du briefing)
+  // appli passée en arrière-plan : le chrono s'arrête (sauf multijoueur, où le temps est partagé)
+  setGamePauser({
+    pause: () => { if (MP || state.over || !state.clock.running) return false; state.clock.running = false; return true; },
+    resume: () => { if (!state.over) state.clock.running = true; },
+  });
   state.mpap = MPAP;
   state.real = REAL;
   if (MPAP) for (const k of Object.keys(state.inventory)) state.inventory[k] = Infinity;   // matériel illimité
