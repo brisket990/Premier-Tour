@@ -42,7 +42,11 @@ export function createRenderer(canvas, camera, cfg) {
     const k = Math.min(1, dtSec * cfg.flashlight.follow);
     light.x += (mouse.x - light.x) * k;
     light.y += (mouse.y - light.y) * k;
-    drawFlashlight(ctx, light, cfg.flashlight, timeSec, camera.vw, camera.vh);
+    // téléphone : pas de souris pour promener la lampe, écran petit → obscurité très atténuée
+    const fl = document.body.classList.contains('mobile')
+      ? { ...cfg.flashlight, darkness: cfg.flashlight.darkness * 0.3, radius: cfg.flashlight.radius * 1.8, warmth: cfg.flashlight.warmth * 0.5 }
+      : cfg.flashlight;
+    drawFlashlight(ctx, light, fl, timeSec, camera.vw, camera.vh);
     for (const draw of overlays) draw(ctx);
     if (hovered) drawTooltip(ctx, hovered, mouse, camera, state.ui.hoverNote);
   }

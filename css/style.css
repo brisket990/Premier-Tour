@@ -937,139 +937,132 @@ body.editor-open { overflow: hidden; }
 /* Titre du jeu : L'Heure d'Or — Premier Tour */
 .menu-kicker { display: block; margin-top: 2px; font-size: .42em; letter-spacing: .22em; text-transform: uppercase; color: var(--red); font-weight: 700; }
 
+/* sections du panneau de soins (regroupement pour le téléphone ; sur ordinateur, même rendu qu'avant) */
+.care-col > .care-sec:not(:first-child) > h3:first-child { margin-top: 14px; }
+.care-tabs, .care-close-mob, .mob-bar, .mob-more { display: none; }
+
 /* ============================================================
    Téléphone (body.mobile, posé par js/mobile.js) — l'ordinateur ne change pas
    ============================================================ */
-.mob-only, .mob-bar { display: none; }
 #board { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+body.mobile .hud-keys, body.mobile .hud-seed-block, body.mobile .care-hint-desk { display: none !important; }
+body.mobile button { touch-action: manipulation; }
 
-body.mobile .mob-only { display: block; }
-body.mobile .hud-keys { display: none; }
-
-/* barre du haut */
-body.mobile .mob-bar { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 6; height: 46px;
-  align-items: center; gap: 6px; padding: 5px max(8px, env(safe-area-inset-right)) 5px max(8px, env(safe-area-inset-left));
-  background: rgba(14,16,21,.92); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
+/* ---- barre du haut ---- */
+body.mobile .mob-bar { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 8;
+  height: calc(46px + env(safe-area-inset-top)); align-items: center; gap: 5px;
+  padding: calc(5px + env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 5px max(6px, env(safe-area-inset-left));
+  background: rgba(14,16,21,.94); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
 body.mobile.mpap .mob-bar { display: none; }
-.mob-bar button { flex: none; min-width: 38px; height: 36px; padding: 0 10px; font: 600 17px system-ui, sans-serif; color: var(--text);
-  background: #1c2029; border: 1px solid var(--line); border-radius: 9px; touch-action: manipulation; }
-.mob-bar button[aria-expanded="true"] { background: #2d3442; border-color: #5b6b8c; }
-.mob-bar .mob-debrief { font-size: 14px; }
-.mob-stat { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; }
-.mob-clock { font: 600 20px/1 ui-monospace, "SF Mono", Consolas, monospace; }
-.mob-left { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 400px) { .mob-bar { gap: 4px; } .mob-bar button { min-width: 34px; padding: 0 7px; } .mob-left { display: none; } }
+.mob-bar button { position: relative; flex: none; min-width: 38px; height: 36px; padding: 0 8px; display: inline-grid; place-items: center;
+  font: 600 18px system-ui, sans-serif; color: var(--text); background: #1c2029; border: 1px solid var(--line); border-radius: 9px; }
+.mob-bar button[aria-expanded="true"] { background: #2d3442; border-color: #8fa3c8; }
+.mob-bar svg { width: 24px; height: 24px; }
+.mob-emo { font-size: 19px; line-height: 1; }
+.mob-stat { flex: 1; min-width: 0; text-align: center; overflow: hidden; white-space: nowrap; }
+.mob-clock { font: 600 19px/1 ui-monospace, "SF Mono", Consolas, monospace; }
+.mob-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: #fbc02d; color: #111; font: 800 11px/18px system-ui, sans-serif; text-align: center; }
+.mob-badge[data-badge="evac"] { background: #ef5350; color: #fff; }
+.mob-badge[hidden] { display: none; }
+@media (max-width: 380px) { body.mobile .mob-bar { gap: 3px; } .mob-bar button { min-width: 34px; padding: 0 5px; } .mob-clock { font-size: 16px; } }
 
-/* tableau de bord : replié par défaut, panneau à la demande */
+/* menu « ⋮ » */
+body.mobile .mob-more:not([hidden]) { display: flex; flex-direction: column; position: fixed; z-index: 9; right: 8px; top: calc(52px + env(safe-area-inset-top));
+  min-width: 220px; padding: 6px; gap: 4px; background: #12151c; border: 1px solid #3a4152; border-radius: 12px; box-shadow: 0 14px 36px rgba(0,0,0,.6); }
+.mob-more button { text-align: left; padding: 11px 12px; font: 600 15px system-ui, sans-serif; color: var(--text); background: none; border: 0; border-radius: 8px; }
+.mob-more button:active { background: #232936; }
+.mob-more .mob-fs[hidden] { display: none; }
+
+/* ---- menus du terrain : un petit panneau par bouton, sous la barre ---- */
 body.mobile #hud { display: none; }
-body.mobile.hud-open #hud { display: flex; flex-direction: column; gap: 0; z-index: 7; top: 46px; right: 0; left: 0; bottom: 0;
-  overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-top: 1px solid var(--line);
-  padding: 8px max(10px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
-body.mobile.hud-open.mpap #hud { display: none; }
-body.mobile #hud .hud-col { width: auto; max-height: none; overflow: visible; border: 0; border-radius: 0; padding: 4px 4px 10px; background: none; }
-body.mobile #hud-col-a { order: 0; } body.mobile #hud-col-b { order: 1; border-top: 1px solid var(--line); padding-top: 12px; }
+body.mobile.hud-open:not(.mpap) #hud { display: flex; flex-direction: column; position: fixed; z-index: 9;
+  top: calc(52px + env(safe-area-inset-top)); left: 8px; right: auto; bottom: auto; width: min(360px, calc(100vw - 16px));
+  max-height: calc(100dvh - 64px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; gap: 0;
+  padding: 10px 12px; background: #0e1016; border: 1px solid #3a4152; border-radius: 12px; box-shadow: 0 14px 36px rgba(0,0,0,.6); }
+body.mobile #hud .hud-col { display: contents; }
 body.mobile #hud .scroll-more { display: none; }
-body.mobile #hud-close-mob { position: sticky; top: 0; z-index: 1; align-self: flex-end; margin-bottom: 4px; padding: 7px 14px; font-size: 14px; }
+body.mobile #hud .hud-block { display: none; margin: 0; padding: 0; border: 0; }
+body.mobile[data-panel="bag"] #hud .hud-block[data-mp="bag"],
+body.mobile[data-panel="evac"] #hud .hud-block[data-mp="evac"],
+body.mobile[data-panel="teams"] #hud .hud-block[data-mp="teams"]:not([hidden]),
+body.mobile[data-panel="radio"] #hud .hud-block[data-mp="radio"] { display: block; }
+body.mobile #hud .hud-block + .hud-block { margin-top: 10px; }
 body.mobile #hud ul { font-size: 15px; }
-body.mobile #hud li { padding: 4px 0; }
-/* paysage : panneau à droite, le plan reste visible à gauche */
-@media (orientation: landscape) {
-  body.mobile.hud-open #hud { left: auto; width: min(400px, 62vw); border-left: 1px solid var(--line); box-shadow: -12px 0 30px rgba(0,0,0,.5); }
-}
+body.mobile #hud li { padding: 3px 0; }
+/* équipes : le bloc chrono ne garde que les renforts attendus */
+body.mobile #hud .hud-chrono h2, body.mobile #hud .hud-chrono .clock-row { display: none; }
+body.mobile #hud .hud-chrono { order: 2; }
+body.mobile #hud #hud-smur-block { order: 1; }
+body.mobile #hud .hud-chrono::before { content: 'Renforts attendus'; display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+body.mobile #hud-reinf { margin: 0; font-size: 15px; }
+body.mobile #hud-reinf:empty::after { content: 'Aucun'; }
+body.mobile[data-panel="radio"] #hud .hud-tri h2::after { content: ' · bilan radio'; text-transform: none; letter-spacing: 0; }
 
-/* menu et écrans pleins */
+/* ---- menu de départ, écrans pleins ---- */
 body.mobile .menu { padding: 10px; }
-@media (max-width: 640px) { .menu-fields { width: 100%; } .menu-card { padding: 16px; gap: 14px; } }
 body.mobile .menu-fields input:not([type=range]), body.mobile select { font-size: 16px; } /* pas de zoom auto d'iOS au focus */
-
-/* fiche victime : plein écran */
-body.mobile .modal-inner { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; border: 0; }
-body.mobile .modal-inner header { padding: 6px 10px; }
-body.mobile button, body.mobile .hud-btn { touch-action: manipulation; }
-.ct-touch .ct-mob-keys { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.ct-touch .ct-caps { min-width: 44px; }
-.ct-tip { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
-body.mobile .ct { padding: 8px; }
-body.mobile .ct-card { padding: 16px; max-height: calc(100dvh - 16px); }
 @media (max-width: 640px) {
+  .menu-fields { width: 100%; } .menu-card { padding: 16px; gap: 14px; }
+  .menu-fields > * { min-width: 0; } .menu-fields select { width: 100%; max-width: 100%; } .menu-desc { display: block; }
   .mode-switch { grid-auto-columns: minmax(0, 1fr); }
   .mode-tab { flex-direction: column; gap: 4px; padding: 8px 4px; text-align: center; }
   .mode-ico { width: 26px; height: 26px; }
   .mode-txt small { display: none; }
 }
+.ct-touch .ct-mob-keys { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ct-touch .ct-caps { min-width: 44px; }
+.ct-tip { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+body.mobile .ct { padding: 8px; }
+body.mobile .ct-card { padding: 16px; max-height: calc(100dvh - 16px); }
 body.mobile .ct-zoom { display: block; }
-.mob-bar .mob-bag { display: inline-grid; place-items: center; padding: 0 8px; }
-.mob-bag svg { width: 24px; height: 24px; }
-body.mobile.hud-open .mob-bag { color: #ffd54f; }
-@media (max-width: 640px) { .menu-fields > * { min-width: 0; } .menu-fields select { max-width: 100%; } }
+body.mobile .modal-inner { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; border: 0; }
+body.mobile .modal-inner header { padding: 6px 10px; }
 
-/* le sac (téléphone) : sac d'abord, puis évacuation, équipes, tri ; chrono déjà dans la barre */
-body.mobile.hud-open #hud { z-index: 9; align-items: stretch; }
-body.mobile .mob-bar { z-index: 8; }
-body.mobile #hud .hud-col { display: contents; }
-body.mobile #hud .hud-block { order: 10; margin: 0; padding: 12px 4px; border-top: 1px solid var(--line); }
-body.mobile #hud-close-mob { order: 0; }
-body.mobile #hud-col-a > .hud-block:nth-child(1) { order: 1; border-top: 0; padding-top: 0; }
-body.mobile #hud-col-a > .hud-block:nth-child(1) h2, body.mobile #hud-clock { display: none; }
-body.mobile #hud-col-a > .hud-block:nth-child(1) .clock-row { margin-left: 0; justify-content: flex-start; }
-body.mobile #hud-reinf { margin-left: 0; margin-top: 6px; }
-body.mobile #hud-col-a > .hud-block:nth-child(2) { order: 2; }
-body.mobile #hud-col-b > .hud-block:nth-child(2) { order: 3; }
-body.mobile #hud-col-b > #hud-smur-block { order: 4; }
-body.mobile #hud-col-a > .hud-block:nth-child(3) { order: 5; }
-body.mobile #hud-col-a > .hud-block.mob-only { order: 6; }
-body.mobile #hud-col-a > .hud-seed-block { order: 7; }
-body.mobile #hud-smur-block[hidden] { display: none; }
-body.mobile #hud-close-mob { position: sticky; top: 0; }
-@media (max-width: 640px) { .menu-fields select { width: 100%; } .menu-desc { display: block; } }
-body.mobile.hud-open #hud { background: #0e1016; }
-body.mobile .hud-seed-block { display: none !important; }
-/* sac : tout sauf le tri */
-body.mobile[data-panel="bag"] #hud .hud-tri { display: none; }
-/* radio : seulement le tri, en petit menu sous l'icône */
-body.mobile[data-panel="radio"] #hud .hud-block:not(.hud-tri), body.mobile[data-panel="radio"] #hud-close-mob { display: none; }
-body.mobile.hud-open[data-panel="radio"] #hud { left: 8px; right: auto; bottom: auto; top: 52px; width: min(290px, calc(100vw - 16px));
-  border: 1px solid #3a4152; border-radius: 12px; box-shadow: 0 14px 36px rgba(0,0,0,.6); padding: 10px 12px; }
-body.mobile[data-panel="radio"] #hud .hud-tri { border-top: 0; padding: 0; }
-body.mobile[data-panel="radio"] #hud .hud-tri h2::after { content: ' · bilan radio'; text-transform: none; letter-spacing: 0; }
-.mob-radio { position: relative; display: inline-grid; place-items: center; padding: 0 8px; }
-.mob-radio svg { width: 24px; height: 24px; }
-.mob-badge { position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
-  background: #fbc02d; color: #111; font: 800 11px/18px system-ui, sans-serif; text-align: center; }
-.mob-badge[hidden] { display: none; }
-body.mobile[data-panel="radio"] .mob-radio, body.mobile[data-panel="bag"] .mob-bag { background: #2d3442; border-color: #5b6b8c; }
-body.mobile #hud #hud-debrief { display: none; }
-
-/* ---------- Téléphone : fiche victime en grand, gestes à la demande ---------- */
-.care-toggle, .care-close-mob { display: none; }
-body.mobile .modal-main { position: relative; }
-body.mobile .modal-body { padding: 4px; }
-body.mobile .care-panel { display: none; position: absolute; z-index: 6; background: #0e1016; max-height: none; }
-body.mobile #victim-modal.care-open .care-panel { display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start;
-  left: 0; right: 0; bottom: 0; height: 66%; border-top: 1px solid #3a4152; border-left: 0; box-shadow: 0 -14px 30px rgba(0,0,0,.6); overflow-y: auto; }
-body.mobile .care-panel .care-col { width: 50%; overflow: visible; }
+/* ---- fiche victime : la fiche en grand, une rangée d'onglets en bas ---- */
+body.mobile #victim-modal .modal-main { position: relative; flex-direction: column; }
+body.mobile #victim-modal .modal-body { padding: 4px; }
+body.mobile .care-tabs { display: flex; flex: none; gap: 4px; padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  border-top: 1px solid var(--line); background: #0e1016; }
+.care-tabs button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px;
+  font: 600 12px system-ui, sans-serif; color: var(--text); background: #1a1e27; border: 1px solid var(--line); border-radius: 10px; }
+.care-tabs button span { font-size: 18px; line-height: 1; }
+.care-tabs button[aria-selected="true"] { background: #2d3442; border-color: #8fa3c8; }
+body.mobile .care-panel { display: none; position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: 62%; max-height: none; width: auto;
+  flex-direction: column; overflow-y: auto; overscroll-behavior: contain; background: #0e1016; border: 0; border-top: 1px solid #3a4152;
+  box-shadow: 0 -14px 30px rgba(0,0,0,.6); }
+body.mobile #victim-modal[data-sec] .care-panel { display: flex; }
+body.mobile .care-panel .care-col { display: contents; }
 body.mobile .care-panel .scroll-more { display: none; }
-body.mobile .care-toggle { display: block; position: absolute; z-index: 5; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-  padding: 11px 18px; border-radius: 999px; border: 1px solid #5b6b8c; background: #1f2633; color: var(--text); font: 700 15px system-ui, sans-serif;
-  box-shadow: 0 8px 24px rgba(0,0,0,.6); white-space: nowrap; touch-action: manipulation; }
-body.mobile #victim-modal.care-open .care-toggle { display: none; }
-body.mobile .care-close-mob { display: block; flex: 0 0 100%; position: sticky; top: 0; z-index: 1; padding: 9px; margin: 0; border: 0; border-bottom: 1px solid var(--line);
-  border-radius: 0; background: #161a22; color: var(--text); font: 700 14px system-ui, sans-serif; }
+body.mobile .care-panel .care-sec { display: none; padding: 0 12px 10px; }
+body.mobile #victim-modal[data-sec="gestes"] .care-sec[data-sec="gestes"],
+body.mobile #victim-modal[data-sec="position"] .care-sec[data-sec="position"],
+body.mobile #victim-modal[data-sec="constantes"] .care-sec[data-sec="constantes"],
+body.mobile #victim-modal[data-sec="evac"] .care-sec[data-sec="evac"] { display: block; }
+body.mobile .care-panel .care-sec > h3:first-child, body.mobile .care-panel #vital-section > h3:first-child { margin-top: 10px; }
+body.mobile .care-panel .care-buttons { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+body.mobile .care-panel .care-toast { order: 99; position: sticky; bottom: 0; margin: auto 0 0; padding: 6px 12px; background: #0e1016; }
+body.mobile .care-panel .care-toast:empty { display: none; }
+body.mobile .care-close-mob { display: block; flex: none; position: sticky; top: 0; z-index: 1; padding: 9px; margin: 0; border: 0;
+  border-bottom: 1px solid var(--line); border-radius: 0; background: #161a22; color: var(--text); font: 700 14px system-ui, sans-serif; }
 @media (orientation: landscape) {
-  body.mobile #victim-modal.care-open .care-panel { left: auto; top: 0; height: auto; width: min(560px, 64vw); border-top: 0; border-left: 1px solid #3a4152;
-    box-shadow: -14px 0 30px rgba(0,0,0,.6); }
-  body.mobile .care-toggle { left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; }
-  /* en paysage la hauteur est rare : l'en-tête flotte au-dessus, la fiche prend toute la hauteur */
+  /* paysage : onglets en colonne à droite, panneau à côté, la fiche reste visible à gauche */
+  body.mobile #victim-modal .modal-main { flex-direction: row; }
+  body.mobile .care-tabs { flex-direction: column; width: 92px; border-top: 0; border-left: 1px solid var(--line);
+    padding: 6px max(6px, env(safe-area-inset-right)) 6px 6px; }
+  body.mobile .care-panel { top: 0; bottom: 0; left: auto; right: calc(92px + env(safe-area-inset-right)); height: auto; width: min(480px, 58vw);
+    border-top: 0; border-left: 1px solid #3a4152; box-shadow: -14px 0 30px rgba(0,0,0,.6); }
+  body.mobile #victim-modal[data-sec] .modal-body { margin-right: min(480px, 58vw); }
+  body.mobile .care-close-mob { display: none; }
   body.mobile #victim-modal .modal-inner header { position: absolute; top: 0; left: 0; right: 0; z-index: 4; border: 0; background: none; pointer-events: none; }
   body.mobile #victim-modal .modal-inner header > * { pointer-events: auto; }
-  body.mobile #victim-modal #modal-title { max-width: 30vw; background: rgba(14,16,22,.85); padding: 4px 8px; border-radius: 8px; font-size: 13px; }
+  body.mobile #victim-modal #modal-title { max-width: 26vw; background: rgba(14,16,22,.85); padding: 4px 8px; border-radius: 8px; font-size: 13px; }
+  body.mobile #victim-modal[data-sec] #modal-title { display: none; }
 }
-body.mobile .mob-fs[hidden] { display: none; }
-body.mobile .mob-bar { height: calc(46px + env(safe-area-inset-top)); padding-top: calc(5px + env(safe-area-inset-top)); }
-body.mobile.hud-open #hud { top: calc(46px + env(safe-area-inset-top)); }
-@media (orientation: landscape) {
-  body.mobile #victim-modal.care-open .modal-body { margin-right: min(560px, 64vw); }   /* la fiche reste visible à gauche des gestes */
-  body.mobile .care-close-mob::before { content: '▸ '; }
+@media (orientation: landscape) { body.mobile .care-tabs { padding-top: 54px; } }
+@media (orientation: portrait) {
+  /* portrait : le panneau s'insère entre la fiche (qui rétrécit, toujours visible) et les onglets */
+  body.mobile .care-panel { position: static; flex: 0 0 58%; height: auto; box-shadow: 0 -10px 24px rgba(0,0,0,.45); }
+  body.mobile .care-close-mob { display: none; }
 }
-body.mobile .care-close-mob { font-size: 14px; }
-@media (orientation: landscape) { body.mobile #victim-modal.care-open #modal-title { display: none; } }

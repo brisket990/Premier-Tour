@@ -34,7 +34,7 @@ import { createIntro } from './intro.js';
 import { primeCinematic, playCinematic, musicCtl } from './cinematique.js';
 import { createMusic } from './musique.js';
 import { showControls } from './controls.js';
-import { setupMobile } from './mobile.js';
+import { setupMobile, setupCloseOnBackdrop } from './mobile.js';
 import { createMixer } from './mixer.js';
 import { startMeasure, updateMeasures } from './vitals.js';
 import { setReal, realizeVictim } from './realmode.js';
@@ -56,6 +56,7 @@ const mobileFit = () => isMobile() ? { topReserve: 46, padding: 8 } : {};       
 
 async function boot() {
   setupMobile();
+  setupCloseOnBackdrop();
   const setProgress = (done, total, label) => {
     $('loading-bar').style.width = `${(100 * done) / total}%`;
     $('loading-text').textContent = label ?? `${done} / ${total} fiches`;
@@ -283,6 +284,13 @@ async function boot() {
   const renderer = createRenderer(canvas, camera, CONFIG);
   renderer.resize();
   camera.fit(plan.w, plan.h, { rightReserve: MPAP ? 0 : hudWidth(), ...mobileFit() });
+  // téléphone en portrait : le plan entier tiendrait dans une bande minuscule ; on part plus près (glisser pour le reste)
+  if (isMobile() && camera.vh > camera.vw) {
+    const cover = Math.max((camera.vw - 16) / plan.w, (camera.vh - 54) / plan.h);
+    camera.zoom = camera.fitZoom + (cover - camera.fitZoom) * 0.6;
+    camera.y = plan.h / 2 - 23 / camera.zoom;
+    camera.clamp();
+  }
 
   // Équipe SMUR (périmètre d'action) et évacuation vers le PMA
   const team = createTeam(state, scenario, plan);
