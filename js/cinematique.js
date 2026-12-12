@@ -12,7 +12,7 @@ const VIDEO_MP4 = 'video/intro.mp4';
 const VIDEO_WEBM = 'video/intro.webm';   // pour les navigateurs sans H.264
 let VIDEO = VIDEO_MP4;
 const MUSIC = 'sons/intro-musique.mp3';
-const SHEET = { x: 48, y: 47 };          // centre de la feuille sur la dernière image (%)
+const SHEET = { x: 50.6, y: 50 };          // centre de la feuille sur la dernière image (%)
 
 let video = null;
 let music = null;
