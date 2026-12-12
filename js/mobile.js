@@ -117,6 +117,14 @@ export function setupMobile() {
     placeWm();
     mq.addEventListener?.('change', placeWm);
     if (wm) new MutationObserver(() => { if (!wm.hidden && isMobile()) setSec(null); }).observe(wm, { attributes: true, attributeFilter: ['hidden'] });
+    // Une fiche ouverte par un toucher sur le plan : le « click » de ce même toucher arrive juste après,
+    // sur ce qui est maintenant sous le doigt (fond, case de tri…). On l'avale pour qu'il ne ferme ni ne trie rien.
+    let lastDown = null, guardUntil = 0;
+    document.addEventListener('pointerdown', (e) => { lastDown = e.target; }, true);
+    new MutationObserver(() => { if (!vm.hidden) guardUntil = performance.now() + 700; }).observe(vm, { attributes: true, attributeFilter: ['hidden'] });
+    document.addEventListener('click', (e) => {
+      if (performance.now() < guardUntil && !(lastDown && vm.contains(lastDown))) { e.preventDefault(); e.stopPropagation(); guardUntil = 0; }
+    }, true);
     // une fiche qui s'ouvre : panneaux du terrain fermés, fiche en grand
     new MutationObserver(() => { if (!vm.hidden) { setPanel(null); setSec(null); } }).observe(vm, { attributes: true, attributeFilter: ['hidden'] });
     tabs?.addEventListener('click', (e) => {
@@ -139,7 +147,14 @@ export function setupCloseOnBackdrop() {
   const body = vm?.querySelector('.modal-body');
   const flip = document.getElementById('modal-flip');
   if (!body || !flip) return;
+  // Le toucher qui OUVRE la fiche (posé sur le plan) se termine par un « click » que le téléphone envoie
+  // à ce qui est sous le doigt… c'est-à-dire le fond de la fiche qui vient de s'ouvrir : elle se refermait aussitôt.
+  // On ne ferme donc que si le doigt (ou la souris) s'est posé sur le fond de la fiche elle-même.
+  let downOnBody = false;
+  body.addEventListener('pointerdown', (e) => { downOnBody = e.target === body; }, true);
   body.addEventListener('click', (e) => {
+    const ok = downOnBody; downOnBody = false;
+    if (!ok) return;
     if (vm.dataset.sec) return;                                  // panneau ouvert : géré plus haut
     if (e.target !== body) return;                                // seulement le fond, pas la carte ni ses fenêtres
     if (!vm.querySelector('#evo-popup')?.hidden) return;          // une réévaluation à lire : on ne ferme pas
