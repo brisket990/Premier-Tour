@@ -52,6 +52,7 @@ export async function loadSprites() {
   if (ready && new URLSearchParams(location.search).get('sprites') === '1') setView('figures');   // lien de démo : directement en personnages
 }
 
+const CARRY_LIFT = 24;        // px du plan : hauteur des mains des porteurs au-dessus du sol
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 // ----- repères des plaies sur chaque pose (fractions de l'image) : [près, loin] pour les côtés -----
@@ -196,7 +197,9 @@ export function drawSpriteVictim(ctx, v, hovered, t) {
   const w = sz.w / q, h = sz.h / q;
   const sc = hovered ? 1.08 : 1;
   // pied de la silhouette posé au même endroit quelle que soit la pose
-  const bottom = v.y + lh / 2;
+  // porté par l'équipe de brancardage : le brancard monte à hauteur des mains des porteurs
+  const lift = v.evac?.state === 'transport' && /^(br|housse_br)/.test(pose.p ?? '') ? CARRY_LIFT : 0;
+  const bottom = v.y + lh / 2 - lift;
   ctx.save();
   ctx.translate(v.x, bottom);
   ctx.scale(flip ? -sc : sc, sc);
@@ -242,9 +245,14 @@ export function drawSpriteVictim(ctx, v, hovered, t) {
     ctx.beginPath(); ctx.ellipse(0, -1, lying ? lw * 0.62 : w * 0.85, lying ? 10 : 8, 0, 0, Math.PI * 2); ctx.stroke();
   }
   // ombre puis personnage
-  ctx.globalAlpha = 0.35; ctx.filter = 'brightness(0)';
-  ctx.drawImage(im, x0 + 1.2, y0 + 1.6, w, h);
-  ctx.globalAlpha = 1; ctx.filter = 'none';
+  if (lift) {                                        // brancard en l'air : ombre portée au sol
+    ctx.fillStyle = 'rgba(0,0,0,.32)';
+    ctx.beginPath(); ctx.ellipse(x0 + w / 2, lift - 1, w * 0.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.globalAlpha = 0.35; ctx.filter = 'brightness(0)';
+    ctx.drawImage(im, x0 + 1.2, y0 + 1.6, w, h);
+    ctx.globalAlpha = 1; ctx.filter = 'none';
+  }
   if (v.status === STATUS.DEAD) ctx.filter = 'grayscale(0.7) brightness(0.85)';
   ctx.drawImage(im, x0, y0, w, h);
   ctx.filter = 'none';
