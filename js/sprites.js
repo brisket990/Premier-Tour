@@ -14,7 +14,14 @@ import { posture, setView } from './figures.js';
 
 // complet : toutes les planches (positions, couverture, O2, brancards, housse). Les jeux incomplets ne servent qu'aux passants de l'intro.
 const SETS = [{ id: 'p1', sex: 'F', complet: true }, { id: 'p2', sex: 'M', complet: true }, { id: 'p3', sex: 'F', complet: true }, { id: 'p4', sex: 'M', complet: true }, { id: 'p5', sex: 'F', complet: true }, { id: 'p6', sex: 'M', complet: true }, { id: 'p7', sex: 'F', complet: true },
-  { id: 'p8', sex: 'M', complet: true }, { id: 'p9', sex: 'F', complet: true }, { id: 'p10', sex: 'M', complet: true }, { id: 'p11', sex: 'F', complet: true }, { id: 'p12', sex: 'M', complet: true }, { id: 'p13', sex: 'F', complet: true }, { id: 'p14', sex: 'M', complet: true }, { id: 'p15', sex: 'F', complet: true }, { id: 'p16', sex: 'M', complet: true }, { id: 'p17', sex: 'F', complet: true }, { id: 'p18', sex: 'M', complet: true }];
+  { id: 'p8', sex: 'M', complet: true }, { id: 'p9', sex: 'F', complet: true }, { id: 'p10', sex: 'M', complet: true }, { id: 'p11', sex: 'F', complet: true }, { id: 'p12', sex: 'M', complet: true }, { id: 'p13', sex: 'F', complet: true }, { id: 'p14', sex: 'M', complet: true }, { id: 'p15', sex: 'F', complet: true }, { id: 'p16', sex: 'M', complet: true }, { id: 'p17', sex: 'F', complet: true }, { id: 'p18', sex: 'M', complet: true },
+  // enfants (planche réduite, taille d'enfant à la découpe) et personnes âgées
+  { id: 'p19', sex: 'M', complet: true, age: 'enfant' }, { id: 'p20', sex: 'F', complet: true, age: 'enfant' },
+  { id: 'p21', sex: 'M', complet: true, age: 'enfant' }, { id: 'p22', sex: 'F', complet: true, age: 'enfant' },
+  { id: 'p23', sex: 'M', complet: true, age: 'senior' }, { id: 'p24', sex: 'F', complet: true, age: 'senior' },
+  { id: 'p25', sex: 'M', complet: true, age: 'senior' }, { id: 'p26', sex: 'F', complet: true, age: 'senior' }];
+/** Tranche d'âge d'une victime : enfant < 13 ans, senior ≥ 60 ans */
+const ageGroup = (age) => (age == null ? 'adulte' : age < 13 ? 'enfant' : age >= 60 ? 'senior' : 'adulte');
 const sets = [];                         // { id, pxw, img: {pose: HTMLImageElement}, size: {pose:{w,h}} }
 let ready = false;
 
@@ -29,7 +36,7 @@ export const spritesOn = () => ready && document.body.classList.contains('figure
 
 export async function loadSprites() {
   if (!spritesWanted()) return;
-  for (const { id, sex, complet } of SETS) {
+  for (const { id, sex, complet, age = 'adulte', scale = 1 } of SETS) {
     try {
       const man = await fetch(`images/persos/${id}/sprites.json`).then((r) => r.json());
       const img = {};
@@ -45,7 +52,7 @@ export async function loadSprites() {
           const im = new Image(); im.onload = res; im.onerror = res; im.src = `images/persos/${id}/${p}.png`; img[p] = im;
         })));
       }
-      sets.push({ id, sex, complet, pxw: man.pxPerWorld, img, size: man.poses });
+      sets.push({ id, sex, complet, age, pxw: man.pxPerWorld / scale, img, size: man.poses });
     } catch { /* planche absente */ }
   }
   ready = sets.length > 0;
@@ -124,7 +131,15 @@ function spot(map, m, nearIsRight) {
 // position d'attente posée -> planche « positions » ; couverture / O2 -> variante dessinée de la même position
 const POSKEY = { pls: 'pls', posSit: 'demi', posLegs: 'jambes', posFlexed: 'flechi', posFlat: 'plat' };
 const POSMAP = { pls: PLS, demi: DEMI, jambes: JAMBES, flechi: FLECHI, plat: DOS };
+// planche réduite (enfants) : pose manquante -> pose voisine dessinée
+const ALIAS = { inconscient: 'dos', appel: 'dos', assis2: 'assis', inconscient_couv: 'couverture', lit: 'brancard', housse_brancard: 'brancard' };
 function poseOf(v, t, set) {
+  let r = poseOf0(v, t, set);
+  if (r.base && !set.size[r.base]) r = { ...r, base: undefined, alignRight: false, pos: false };
+  if (set.size[r.p] || !ALIAS[r.p] || !set.size[ALIAS[r.p]]) return r;
+  return { ...r, p: ALIAS[r.p], base: undefined, alignRight: false };
+}
+function poseOf0(v, t, set) {
   const k = posture(v);
   const couv = !!v.care?.blanket, o2 = !!v.care?.oxygen && v.status !== STATUS.DEAD;
   const suf = (couv ? '_couv' : '') + (o2 ? '_o2' : '');
@@ -171,7 +186,11 @@ function box(v, set) {
 function setOf(v) {
   const sex = /femme|fille/i.test(v.clinical?.sex ?? '') ? 'F' : 'M';
   const full = sets.filter((x) => x.complet);
-  const base = full.length ? full : sets;
+  const all = full.length ? full : sets;
+  // même tranche d'âge si on en a, sinon adultes (le jeu reste jouable sans les planches enfants / seniors)
+  const grp = ageGroup(v.clinical?.age);
+  const byAge = all.filter((x) => (x.age ?? 'adulte') === grp);
+  const base = byAge.length ? byAge : all.filter((x) => (x.age ?? 'adulte') === 'adulte');
   const same = base.filter((x) => x.sex === sex);
   const pool = same.length ? same : base;
   return pool[hash(v.id) % pool.length];
