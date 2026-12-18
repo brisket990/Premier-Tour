@@ -8,6 +8,7 @@
 //  - Il donne l'alerte si l'état de la victime s'aggrave.
 //  - Il est libéré quand la victime part au PMA, décède, ou sur rappel.
 
+import { equipesOn, drawPerson, orgSprite, LIE } from './equipes.js';
 import { logEvent } from './state.js';
 import { stretchRemaining } from './evolution.js';
 
@@ -83,6 +84,10 @@ export function createRescuers(state, scenario, { onAlert } = {}) {
     for (const r of pool) {
       const v = r.victim;
       if (!v) continue;
+      if (equipesOn(orgSprite(r.org))) {               // à genoux à la tête de la victime
+        drawPerson(ctx, camera, orgSprite(r.org), 'genou_d', v.x - LIE - 6, v.y + 4);
+        continue;
+      }
       const [x, y] = camera.worldToScreen(v.x - v.w * 0.75, v.y + v.h * 0.1);
       ctx.save();
       ctx.fillStyle = '#ff9800'; ctx.strokeStyle = '#111'; ctx.lineWidth = 2;

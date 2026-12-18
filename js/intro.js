@@ -11,6 +11,7 @@ import { playVoice } from './voice.js';
 import { logEvent } from './state.js';
 
 import { figuresOn, drawWalker } from './figures.js';
+import { spritesOn, drawSpriteWalker } from './sprites.js';
 
 export function createIntro(state, scenario, plan, { team, pma, cri = null, camera, amb, backImage, voice = true, voiceUrl = null, count }) {
   const C = { enabled: true, walkers: [45, 55], speedMps: 3.2, text: 'Si vous pouvez marcher, venez vers moi !', ...(scenario.intro ?? {}) };
@@ -99,6 +100,7 @@ export function createIntro(state, scenario, plan, { team, pma, cri = null, came
     for (const w of walkers) {
       const [sx, sy] = camera.worldToScreen(w.x, w.y);
       const z = camera.zoom;
+      if (figs && spritesOn()) { drawSpriteWalker(ctx, w, cardH * z * 0.95, Math.max(0, w.alpha) * 0.95, sx, sy); continue; }
       if (figs) { drawWalker(ctx, w, cardH * z * 0.9, w.age, Math.max(0, w.alpha) * 0.95, sx, sy); continue; }
       const bob = w.phase === 'wait' ? 0 : Math.sin(w.age * 9 + w.seed) * 2.5;
       const rise = w.phase === 'wait' ? Math.min(1, w.age / w.wait) : 1;   // se relève

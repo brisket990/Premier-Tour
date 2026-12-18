@@ -4,6 +4,7 @@
 
 import { TRIAGE, STATUS } from './config.js';
 import { figuresOn, drawFigure } from './figures.js';
+import { spritesOn, drawSpriteVictim, spriteHit } from './sprites.js';
 
 export function createRenderer(canvas, camera, cfg) {
   const ctx = canvas.getContext('2d');
@@ -31,7 +32,7 @@ export function createRenderer(canvas, camera, cfg) {
     if (state.ui.debugZones) drawZones(ctx, state);
 
     let hovered = null;
-    const draw = figuresOn() ? drawFigure : drawCard;   // cartes ou personnages (touche V)
+    const draw = figuresOn() ? (spritesOn() ? drawSpriteVictim : drawFigure) : drawCard;   // cartes ou personnages (touche V)
     for (const v of state.victims) {
       if (v.evac?.state === 'pma') continue;           // prise en charge au PMA : plus sur le plan
       if (v.id === state.ui.hoveredId) { hovered = v; continue; }
@@ -220,6 +221,7 @@ export function pickVictim(state, wx, wy) {
   for (let i = state.victims.length - 1; i >= 0; i--) {
     const v = state.victims[i];
     if (v.evac?.state === 'pma') continue;
+    if (spritesOn()) { if (spriteHit(v, wx, wy)) return v; continue; }
     const dx = wx - v.x;
     const dy = wy - v.y;
     const c = Math.cos(-v.rot);

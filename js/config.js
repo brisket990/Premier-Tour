@@ -23,6 +23,7 @@ export const CONFIG = {
 
   // --- Caméra ---
   zoom: { min: 0.8, max: 12 },   // multiples du zoom "plan entier"
+  autoZoom: { pc: 3.2, mobile: 4, ms: 450 },  // ouverture d'une fiche : la caméra s'approche de la victime (multiples du zoom "plan entier", jamais de recul)
 
   // --- Lampe de poche (en pixels écran) ---
   flashlight: {

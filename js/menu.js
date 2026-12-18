@@ -185,7 +185,7 @@ export function showMenu(scenarios) {
 
   // ---------- options d'ambiance (mémorisées) ----------
   const opts = {};
-  for (const k of ['bubbles', 'phones', 'sound', 'outside', 'cine', 'music', 'rings', 'controls']) {
+  for (const k of ['bubbles', 'phones', 'sound', 'outside', 'cine', 'music', 'rings', 'controls', 'autozoom']) {
     const box = $(`opt-${k}`);
     const saved = store.get(`smur.opt.${k}`);
     box.checked = saved == null ? CONFIG.ambience.defaults[k] ?? true : saved === '1';
@@ -362,6 +362,7 @@ export function showMenu(scenarios) {
     cine: opts.cine.checked,
     rings: opts.rings.checked,
     controls: opts.controls.checked,
+    autozoom: opts.autozoom.checked,
     music: opts.sound.checked && opts.music.checked,
     musicVol: Number(musicVol.value) / 100,
   });

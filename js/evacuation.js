@@ -11,6 +11,7 @@
 
 import { logEvent } from './state.js';
 import { expectedTriage } from './evolution.js';
+import { equipesOn, drawBearers, orgSprite } from './equipes.js';
 
 const LOWER_BODY = /cuisse|jambe|genou|pied|mollet|cheville|bassin|fémor|fémur|tibia|abdom|racine/i;
 
@@ -414,7 +415,14 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     for (const tm of teams) {
       if (!tm.job || t < tm.arriveAt) continue;
       if (tm.job.ret && t >= tm.job.at) continue;
-      const [x, y] = camera.worldToScreen(tm.x, tm.y);
+      let [x, y] = camera.worldToScreen(tm.x, tm.y);
+      const sid = orgSprite(tm.org);
+      if (equipesOn(sid)) {
+        const j = tm.job, v = j.v;
+        const phase = j.ret || t < j.at ? 'walk' : t < j.loaded ? 'load' : t < j.atPMA ? 'carry' : 'walk';
+        drawBearers(ctx, camera, sid, tm, { v, phase, towardX: pma.x });
+        y += 8 * camera.zoom;                         // étiquette sous les pieds
+      }
       ctx.save();
       ctx.fillStyle = tm.color;
       ctx.strokeStyle = '#111';
@@ -491,7 +499,7 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     return pending < Math.max(1, activeTeams().length);
   }
 
-  return { walk, requestStretcher, prioritize, unprioritize, canPrioritize, sendToPMA, cancel, update, summary, statusText, draw, drawBadges, pma, cri };
+  return { walk, requestStretcher, prioritize, unprioritize, canPrioritize, sendToPMA, cancel, update, summary, statusText, draw, drawBadges, pma, cri, teams };
 }
 
 function roundRect(ctx, x, y, w, h, r) {

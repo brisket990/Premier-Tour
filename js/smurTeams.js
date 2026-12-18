@@ -8,6 +8,7 @@
 //  Elles évitent votre propre périmètre pour ne pas doublonner.
 //  Réglages : scenario.json → logistics[].smurTeams, smurTeams { … }.
 
+import { equipesOn, drawSmurTrio, tag, ring } from './equipes.js';
 import { assignTriage, markSeen, logEvent } from './state.js';
 import { applyCare, judgeTriage, expectedTriage } from './evolution.js';
 import { CONFIG } from './config.js';
@@ -78,6 +79,7 @@ export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}
 
   function work(tm, v) {
     const t = now();
+    tm.workV = v;
     if (v.seenAt == null) markSeen(state, v.id);
     v.seenBy ??= tm.id;
     const cat = expectedTriage(v);
@@ -156,6 +158,13 @@ export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}
   function draw(ctx, camera) {
     for (const tm of teams) {
       const [x, y] = camera.worldToScreen(tm.x, tm.y);
+      if (equipesOn()) {
+        const busy = now() < tm.busyUntil && tm.workV;
+        drawSmurTrio(ctx, camera, tm, { victim: busy ? tm.workV : null });
+        tag(ctx, camera, tm.id, busy ? tm.workV.x : tm.x, (busy ? tm.workV.y : tm.y) - 82, '#00695c');
+        if (busy) ring(ctx, camera, tm.workV, 1 - (tm.busyUntil - now()) / (C.examineSec * 1000), '#80cbc4');
+        continue;
+      }
       ctx.save();
       ctx.fillStyle = '#00695c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

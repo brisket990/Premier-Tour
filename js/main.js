@@ -36,6 +36,8 @@ import { createMusic } from './musique.js';
 import { showControls } from './controls.js';
 import { setupMobile, setupCloseOnBackdrop } from './mobile.js';
 import { setupViewToggle } from './figures.js';
+import { loadSprites, spritesWanted } from './sprites.js';
+import { loadEquipes } from './equipes.js';
 import { countGame, showCounter } from './counter.js';
 import { createMixer } from './mixer.js';
 import { startMeasure, updateMeasures } from './vitals.js';
@@ -60,6 +62,8 @@ async function boot() {
   setupMobile();
   setupCloseOnBackdrop();
   setupViewToggle();
+  loadSprites();                            // démo : personnages dessinés (?sprites=1)
+  if (spritesWanted()) loadEquipes();       // intervenants dessinés (SMUR, pompiers, secouristes)
   showCounter(document.getElementById('menu-counter'));
   const setProgress = (done, total, label) => {
     $('loading-bar').style.width = `${(100 * done) / total}%`;
@@ -509,6 +513,11 @@ async function boot() {
     const firstLook = (v.seenAt == null && !!v.back) || (!authorized && !v.decoy) || (v.decoy && v.seenAt == null);
     markSeen(state, v.id);
     if (CONFIG.clock.pauseOnModal) state.clock.running = false;
+    if (choice.ambience.autozoom !== false) {
+      const az = CONFIG.autoZoom;
+      const target = Math.min(camera.fitZoom * CONFIG.zoom.max, Math.max(camera.zoom, camera.fitZoom * (isMobile() ? az.mobile : az.pc)));
+      camera.flyTo(v.x, v.y, target, az.ms);
+    }
     modal.open(v, firstLook ? cardBackSrc : null); // retournement au 1er examen
   }
   team.onArrive = (v) => { if (!modal.isOpen() && !state.over) examine(v); };
@@ -850,7 +859,7 @@ async function boot() {
   });
   if (authorized) window.sim.intro = intro;
   renderer.addOverlay((ctx) => intro.draw(ctx));
-  if (!MPAP && !HOST) renderer.addOverlay((ctx) => team.draw(ctx, camera, performance.now()));
+  if (!MPAP && !HOST) renderer.addOverlay((ctx) => team.draw(ctx, camera, performance.now(), { victim: modal.isOpen() ? modal.current() : null }));
   if (HOST || PLAYER) {
     renderer.addOverlay((ctx) => {
       const now = performance.now();
@@ -908,6 +917,7 @@ async function boot() {
         return true;
       });
     }
+    camera.update(now);
     intro.update(dt);
     amb.update(dt);
     outside?.update();
@@ -932,17 +942,41 @@ async function boot() {
   function refreshCards() { for (const v of state.victims) if (v.entry && `${v.careLog.length}|${v.position ?? ''}|${v.cardView}` !== v.cardSig) refreshCard(v); }
 
   // Fin automatique : toutes les victimes sont au PMA, décédées ou UD sur place
+  // Fin proposée (et non imposée) dès qu'il ne reste sur place que des décédés
+  // (ou des urgences dépassées) : les autres sont au PMA ou en route.
+  const OFFSITE = ['pma', 'walking', 'loading', 'transport'];
+  const endOffer = $('end-offer');
+  let offerShown = false;          // « Continuer » : on ne repropose qu'après un changement de situation
+  const onScene = () => state.victims.filter((v) => v.status !== 'DEAD' && !OFFSITE.includes(v.evac?.state)
+    && !(v.assignedTriage === 'BLACK' || expectedTriage(v) === 'BLACK'));
+  $('end-offer-no').addEventListener('click', () => { endOffer.hidden = true; });
+  $('end-offer-yes').addEventListener('click', () => { endOffer.hidden = true; finishGame(); });
+  endOffer.addEventListener('click', (e) => { if (e.target === endOffer) endOffer.hidden = true; });
+  addEventListener('keydown', (e) => { if (!endOffer.hidden && e.key === 'Escape') { e.stopImmediatePropagation(); endOffer.hidden = true; } }, true);
   function checkEnd() {
     if (!authorized || state.over || !state.clock.running) return;
+    const started = state.victims.some((v) => OFFSITE.includes(v.evac?.state));
+    if (!started || onScene().length) { offerShown = false; return; }
+    if (offerShown || modal.isOpen()) return;
+    offerShown = true;
+    const enRoute = state.victims.filter((v) => v.status !== 'DEAD' && ['walking', 'loading', 'transport'].includes(v.evac?.state)).length;
+    $('end-offer-text').textContent = 'Toutes les victimes vivantes ont été prises en charge'
+      + (enRoute ? ` (${enRoute} encore en route vers le PMA)` : '') + '. Terminer l\'exercice et ouvrir le bilan ?';
+    endOffer.hidden = false;
+    $('end-offer-yes').focus();
+  }
+  function finishGame() {
+    if (state.over) return;
     const left = state.victims.filter((v) => v.evac?.state !== 'pma' && v.status !== 'DEAD');
-    const done = left.every((v) => (v.evac?.state ?? 'none') === 'none' && (v.assignedTriage === 'BLACK' || expectedTriage(v) === 'BLACK'));
-    if (!done || !state.victims.some((v) => v.evac?.state === 'pma')) return;
     state.over = true;
     state.clock.running = false;
-    state.endReason = left.length
-      ? `Toutes les victimes ont été évacuées vers le PMA ; il ne reste sur place que des décédés et des urgences dépassées (${left.length}).`
-      : 'Toutes les victimes ont été évacuées vers le PMA ou sont décédées.';
+    const ud = left.filter((v) => !['walking', 'loading', 'transport'].includes(v.evac?.state)).length;
+    const route = left.length - ud;
+    state.endReason = 'Toutes les victimes vivantes ont été prises en charge'
+      + (route ? ` (${route} encore en route vers le PMA)` : '')
+      + (ud ? ` ; il ne reste sur place que des décédés et des urgences dépassées (${ud}).` : ' ; il ne reste sur place que des décédés.');
     logEvent(state, 'end', { reason: 'evacuated', left: left.length });
+    endOffer.hidden = true;
     if (modal.isOpen()) modal.close();
     amb.stopAll();
     const ban = $('end-banner');

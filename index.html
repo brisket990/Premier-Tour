@@ -97,6 +97,15 @@
     </div>
   </div>
 
+  <!-- Proposition de fin : il ne reste que des décédés sur place -->
+  <div id="end-offer" class="modal quit-confirm" hidden>
+    <div class="quit-box">
+      <div class="quit-title">Il ne reste que des décédés</div>
+      <p id="end-offer-text">Toutes les victimes vivantes ont été prises en charge. Terminer l'exercice et ouvrir le bilan ?</p>
+      <div class="quit-actions"><button type="button" id="end-offer-no">Continuer</button><button type="button" id="end-offer-yes">Terminer et voir le bilan</button></div>
+    </div>
+  </div>
+
   <!-- Coordonnées en mode debug -->
   <div id="debug-coords" hidden></div>
 
@@ -289,6 +298,7 @@
             <label class="sw sub"><input type="checkbox" id="opt-rings" /><span class="sw-track"></span><span>Sonneries personnalisées<small>Vos MP3 (sons/sonnerie-01.mp3…) ; sinon sonneries de synthèse</small></span></label>
             <label class="sw"><input type="checkbox" id="opt-controls" /><span class="sw-track"></span><span>Rappel des commandes au départ<small>Souris, molette (zoom) et touches, après le briefing</small></span></label>
             <label class="sw"><input type="checkbox" id="opt-cine" /><span class="sw-track"></span><span>Vidéo d'introduction<small>L'appel et le fax avant le briefing · « Passer » ou Échap pour la sauter</small></span></label>
+            <label class="sw"><input type="checkbox" id="opt-autozoom" /><span class="sw-track"></span><span>Zoom automatique<small>La caméra s'approche de la victime quand on ouvre sa fiche</small></span></label>
             <label class="sw"><input type="checkbox" id="opt-bubbles" /><span class="sw-track"></span><span>Bulles<small>Appels à l'aide, cris, pleurs</small></span></label>
           </section>
           <section>

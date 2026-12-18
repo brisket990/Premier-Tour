@@ -529,6 +529,7 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
 
   function close() {
     if (!current) return;
+    stopBlink();
     flipRun = null;
     clearTimeout(popupDelay);
     popupDelay = null;
@@ -539,6 +540,27 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
     img.removeAttribute('src');
     current = null;
     onClose?.();
+  }
+
+  // Fermeture demandée par le joueur : si aucune évacuation n'a été décidée, la partie
+  // « Évacuation » clignote 1 s pour le signaler, puis la fiche se ferme quand même.
+  // Un second clic pendant le clignotement ferme tout de suite.
+  let blinkTimer = null;
+  function needsEvac(v) {
+    if (!evac || !v || v.decoy || v.status === 'DEAD') return false;
+    return (v.evac?.state ?? 'none') === 'none';
+  }
+  function requestClose() {
+    if (!current) return;
+    if (blinkTimer) { stopBlink(); close(); return; }
+    if (!needsEvac(current)) { close(); return; }
+    const els = [...document.querySelectorAll('#victim-modal .care-sec[data-sec="evac"], #victim-modal .care-tabs [data-sec="evac"]')];
+    els.forEach((el) => { el.classList.remove('evac-blink'); void el.offsetWidth; el.classList.add('evac-blink'); });
+    blinkTimer = setTimeout(() => { stopBlink(); close(); }, 1000);
+  }
+  function stopBlink() {
+    clearTimeout(blinkTimer); blinkTimer = null;
+    document.querySelectorAll('#victim-modal .evac-blink').forEach((el) => el.classList.remove('evac-blink'));
   }
 
   // Appelé par la boucle de jeu : la victime peut s'aggraver sous nos yeux
@@ -556,13 +578,13 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
   }
 
   hsButtons.forEach((b) => b.addEventListener('click', () => setTriage(b.dataset.triage)));
-  $('modal-close').addEventListener('click', close);
-  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  $('modal-close').addEventListener('click', requestClose);
+  modal.addEventListener('click', (e) => { if (e.target === modal) requestClose(); });
   addEventListener('keydown', (e) => {
     if (!current) return;
     if (e.key === 'Escape') {
       if (pick || !wMenu.hidden) { endPick(); closeWoundMenu(); toast.textContent = ''; refresh(); return; }
-      if (!popup.hidden) ackEvolution(); else close();
+      if (!popup.hidden) ackEvolution(); else requestClose();
       return;
     }
     if (e.key === 'Enter' && !popup.hidden) { ackEvolution(); return; }

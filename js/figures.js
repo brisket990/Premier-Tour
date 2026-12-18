@@ -65,7 +65,7 @@ const BLEED = new Set(['amput', 'ball', 'tear', 'cut', 'shards', 'exit', 'graze'
 const LOWER = /cuisse|jambe|genou|pied|mollet|cheville|bassin|fémor|fémur|tibia|abdom|racine/i;
 
 /** Ce qu'on voit de loin : posture */
-function posture(v) {
+export function posture(v) {
   if (v.status === STATUS.DEAD) return 'still';
   if (v.position === 'pls') return 'pls';
   if (v.position === 'posSit') return 'sit';

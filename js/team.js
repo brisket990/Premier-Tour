@@ -5,6 +5,7 @@
 //  On n'examine / soigne que les victimes à portée (reachMeters).
 //  Cliquer plus loin fait marcher l'équipe (speedMps) : impossible de
 //  « sauter » d'un bout à l'autre de la salle.
+import { equipesOn, drawSmurTrio } from './equipes.js';
 
 export function createTeam(state, scenario, plan) {
   const t = scenario.team ?? {};
@@ -60,7 +61,7 @@ export function createTeam(state, scenario, plan) {
   }
 
   // ---------- dessin (repère écran, par-dessus la pénombre) ----------
-  function draw(ctx, camera, now) {
+  function draw(ctx, camera, now, { victim = null } = {}) {
     const [sx, sy] = camera.worldToScreen(team.x, team.y);
     const r = team.reach * camera.zoom;
 
@@ -85,6 +86,11 @@ export function createTeam(state, scenario, plan) {
     }
     ctx.restore();
 
+    // personnages (vue personnages) : le trio, à genoux autour de la victime examinée
+    if (equipesOn()) {
+      drawSmurTrio(ctx, camera, team, { victim: victim && inReach(victim) ? victim : null });
+      return;
+    }
     // pion
     ctx.save();
     ctx.fillStyle = team.color ?? '#0b3d91';

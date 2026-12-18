@@ -8,6 +8,7 @@
 //  Elle évite votre périmètre et les victimes déjà prises en charge.
 //  Réglages : scenario.json → "pompiers": { … }  ("enabled": false pour la retirer).
 
+import { equipesOn, drawPerson, walkPose, LIE, tag, ring } from './equipes.js';
 import { applyCare, expectedTriage } from './evolution.js';
 import { logEvent } from './state.js';
 import { createOrderPicker } from './orders.js';
@@ -146,6 +147,7 @@ export function createPompiers(state, scenario, plan, { playerTeam, onSignal, on
   }
 
   function work(tm, v) {
+    tm.workV = v;
     visited.add(v);
     tm.seen++;
     let dur = C.bilanSec * 1000;
@@ -233,6 +235,21 @@ export function createPompiers(state, scenario, plan, { playerTeam, onSignal, on
     }
     for (const tm of teams) {
       const [x, y] = camera.worldToScreen(tm.x, tm.y);
+      if (equipesOn('pompier')) {
+        const v = now() < tm.busyUntil ? tm.workV : null;
+        if (v) {                                       // bilan : un à genoux, l'autre debout à la radio
+          drawPerson(ctx, camera, 'pompier', 'genou_d', v.x - LIE - 8, v.y + 6);
+          drawPerson(ctx, camera, 'pompier', 'radio', v.x + LIE + 14, v.y - 6, { flip: true });
+          ring(ctx, camera, v, (now() - tm.busyFrom) / (tm.busyUntil - tm.busyFrom), '#ffeb3b');
+        } else {
+          const p = walkPose(tm);
+          const side = /^(droite|gauche)/.test(p), s = p.startsWith('gauche') ? -1 : 1;
+          drawPerson(ctx, camera, 'pompier', p.replace(/[12]$/, (d) => (d === '1' ? '2' : '1')), tm.x - (side ? 24 * s : 18), tm.y - (side ? 2 : 8));
+          drawPerson(ctx, camera, 'pompier', p, tm.x + (side ? 0 : 18), tm.y);
+        }
+        tag(ctx, camera, C.vehicle, v ? v.x : tm.x, (v ? v.y : tm.y) - 82, '#c62828');
+        continue;
+      }
       ctx.save();
       ctx.fillStyle = '#c62828'; ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

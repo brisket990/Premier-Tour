@@ -41,13 +41,35 @@ export class Camera {
     return [(sx - this.vw / 2) / this.zoom + this.x, (sy - this.vh / 2) / this.zoom + this.y];
   }
 
+  // Vol animé vers un point (zoom automatique à l'ouverture d'une fiche).
+  flyTo(wx, wy, zoom, ms = 450) {
+    this.anim = { x0: this.x, y0: this.y, z0: this.zoom, x1: wx, y1: wy, z1: zoom, t0: performance.now(), ms };
+  }
+
+  stopAnim() { this.anim = null; }
+
+  update(now) {
+    const a = this.anim;
+    if (!a) return;
+    const k = Math.min(1, (now - a.t0) / a.ms);
+    const e = 1 - Math.pow(1 - k, 3);                 // départ vif, arrivée douce
+    // zoom interpolé en logarithme : vitesse perçue constante
+    this.zoom = a.z0 * Math.pow(a.z1 / a.z0, e);
+    this.x = a.x0 + (a.x1 - a.x0) * e;
+    this.y = a.y0 + (a.y1 - a.y0) * e;
+    this.clamp();
+    if (k >= 1) this.anim = null;
+  }
+
   pan(dxScreen, dyScreen) {
+    this.anim = null;
     this.x -= dxScreen / this.zoom;
     this.y -= dyScreen / this.zoom;
     this.clamp();
   }
 
   zoomAt(sx, sy, factor, minRel, maxRel) {
+    this.anim = null;
     const [wx, wy] = this.screenToWorld(sx, sy);
     const z = Math.min(this.fitZoom * maxRel, Math.max(this.fitZoom * minRel, this.zoom * factor));
     this.zoom = z;
