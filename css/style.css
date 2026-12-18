@@ -1133,3 +1133,4 @@ body.mobile .wound-menu { align-content: start; }
 .evac-status.s-sinus { color: #90caf9; }
 .evac-status.s-nosinus { color: #ffb74d; }
 .sinus-btn.evac-blink { animation: hs-flash .34s ease-in-out 3; }
+.wound-spots .ws.bs-dry .ws-done { background: #546e7a; }

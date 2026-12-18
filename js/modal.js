@@ -10,7 +10,7 @@ import { formatTime } from './hud.js';
 import { KIND_LABEL } from './evolution.js';
 import { woundSpots } from './cardgen.js';
 import { SINUS_NEEDED } from './sinus.js';
-import { isLocal, woundsOf, woundLabel, targetsFor, incompatible, treatedWith, bleedState, bleedOfCare, BLEED_TEXT } from './wounds.js';
+import { isLocal, woundsOf, woundLabel, targetsFor, incompatible, treatedWith, bleedState, bleedOfCare, BLEED_TEXT, woundBleed, WOUND_BLEED_TEXT, priorTq } from './wounds.js';
 import { MEASURES, durationMs } from './vitals.js';
 
 const JUDGE_LABEL = { exact: 'Tri juste', accepted: 'Tri défendable', over: 'Sur-tri', under: 'Sous-tri' };
@@ -103,7 +103,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     const show = !!v.entry && flip.dataset.side !== 'back';
     spotsBox.hidden = !show;
     if (!show) { spotsBox.innerHTML = ''; spotsKey = ''; return; }
-    const key = `${v.id}|${v.cardView}|${v.careLog.length}|${pick ? pick.key + [...pick.ids].join(',') : ''}`;
+    const key = `${v.id}|${v.cardView}|${v.careLog.length}|${v.evo?.frozen ? 1 : 0}|${v.status}|${pick ? pick.key + [...pick.ids].join(',') : ''}`;
     if (key === spotsKey) return;
     spotsKey = key;
     const W = woundsOf(v);
@@ -111,10 +111,11 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     spotsBox.innerHTML = woundSpots(v.entry, v.cardView === 'dos' ? 'dos' : 'face').map((sp) => {
       const m = W[sp.i];
       const on = [...new Set(v.careLog.filter((c) => c.w === sp.i).map((c) => ITEM_ICON[c.action] ?? ''))].join('');
-      const bs = v.status === 'DEAD' ? null : bleedState(v, sp.i);           // la plaie saigne-t-elle encore ?
+      const bs = v.status === 'DEAD' ? null : woundBleed(v, sp.i);           // hémorragie sur cette plaie ?
       const cls = ['ws', sp.big ? 'big' : '', pick ? (pick.ids.has(sp.i) ? 'pick' : 'dim') : '', on ? 'treated' : '', bs ? `bs-${bs}` : ''].join(' ');
-      const tip = (m ? woundLabel(m) : '') + (bs ? ` · ${BLEED_TEXT[bs]}` : '');
-      const mark = bs === 'stop' ? '✓' : bs ? '🩸' : '';
+      const tq = !on && bs === 'stop' && priorTq(v, sp.i);
+      const tip = (m ? woundLabel(m) : '') + (bs ? ` · ${tq ? 'garrot déjà en place, ' : ''}${WOUND_BLEED_TEXT[bs]}` : '');
+      const mark = bs === 'stop' ? '✓' : bs === 'dry' ? '–' : bs ? '🩸' : '';
       return `<button type="button" class="${cls}" data-w="${sp.i}" style="left:${(sp.x * 100).toFixed(2)}%;top:${(sp.y * 100).toFixed(2)}%" title="${tip}">${on || bs ? `<span class="ws-done">${on}${mark ? `<i>${mark}</i>` : ''}</span>` : ''}</button>`;
     }).join('');
   }

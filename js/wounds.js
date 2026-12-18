@@ -141,3 +141,39 @@ export function bleedState(v, i) {
 }
 /** Même chose pour une ligne du journal des gestes */
 export const bleedOfCare = (c) => (HEMOSTASE.has(c.action) && c.w != null ? STATE_OF[c.kind] ?? null : null);
+
+// ---------- hémorragie visible sur chaque plaie (avant même tout geste) ----------
+const ARM = new Set(['arm', 'elbow', 'forearm', 'hand']);
+const LEG = new Set(['groin', 'femoral', 'thigh', 'knee', 'calf', 'leg', 'ankle', 'foot']);
+const limbOf = (r) => (ARM.has(r) ? 'arm' : LEG.has(r) ? 'leg' : null);
+const ACTIVE = new Set(['stop', 'slow', 'excessive']);
+
+/** Plaies qui saignent activement au départ (celles sur lesquelles un geste d'hémostase compte) */
+function hemorrhagic(v) {
+  const s = new Set();
+  for (const a of HEMOSTASE) {
+    const e = v.actions?.[a];
+    if (e && ACTIVE.has(e.type)) for (const m of rightTargets(v, a, e.count ?? 1)) s.add(m.i);
+  }
+  return s;
+}
+
+/**
+ * État d'une plaie tel que l'équipe le voit :
+ *  'bleed' hémorragie active · 'slow' saigne moins · 'stop' ne saigne plus (geste ou garrot déjà en place)
+ *  'dry' pas d'hémorragie · null : blessure qui ne saigne pas par nature (blast, brûlure…)
+ */
+export function woundBleed(v, i) {
+  const W = woundsOf(v), m = W[i];
+  if (!m || m.kind === 'tq') return null;
+  const treated = bleedState(v, i);
+  if (treated) return treated;
+  if (!BLEEDING.includes(m.kind)) return null;
+  const tq = W.find((t) => t.kind === 'tq' && t.side === m.side && limbOf(t.region) && limbOf(t.region) === limbOf(m.region));
+  if (v.evo?.frozen) return tq ? 'stop' : 'dry';
+  if (hemorrhagic(v).has(i)) return 'bleed';
+  return tq && !tq.bad ? 'stop' : 'dry';
+}
+export const WOUND_BLEED_TEXT = { ...BLEED_TEXT, bleed: 'hémorragie active', dry: 'pas d\'hémorragie externe' };
+/** garrot posé avant l'arrivée de l'équipe sur ce membre ? */
+export const priorTq = (v, i) => { const W = woundsOf(v), m = W[i]; return !!m && W.some((t) => t.kind === 'tq' && t.side === m.side && limbOf(t.region) === limbOf(m.region) && limbOf(m.region)); };
