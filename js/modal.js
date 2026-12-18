@@ -9,12 +9,13 @@ import { CONFIG, TRIAGE } from './config.js';
 import { formatTime } from './hud.js';
 import { KIND_LABEL } from './evolution.js';
 import { woundSpots } from './cardgen.js';
-import { isLocal, woundsOf, woundLabel, targetsFor, incompatible, treatedWith } from './wounds.js';
+import { SINUS_NEEDED } from './sinus.js';
+import { isLocal, woundsOf, woundLabel, targetsFor, incompatible, treatedWith, bleedState, bleedOfCare, BLEED_TEXT } from './wounds.js';
 import { MEASURES, durationMs } from './vitals.js';
 
 const JUDGE_LABEL = { exact: 'Tri juste', accepted: 'Tri défendable', over: 'Sur-tri', under: 'Sous-tri' };
 
-export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage, onCare, onMeasure, isMine = (m) => m.by == null && m.pid == null, onClose, onRevealed, onView, onEvoAt }) {
+export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer, onTriage, onCare, onMeasure, isMine = (m) => m.by == null && m.pid == null, onClose, onRevealed, onView, onEvoAt }) {
   const $ = (id) => document.getElementById(id);
   const modal = $('victim-modal');
   const title = $('modal-title');
@@ -109,9 +110,12 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
     spotsBox.classList.toggle('picking', !!pick);
     spotsBox.innerHTML = woundSpots(v.entry, v.cardView === 'dos' ? 'dos' : 'face').map((sp) => {
       const m = W[sp.i];
-      const on = v.careLog.filter((c) => c.w === sp.i).map((c) => ITEM_ICON[c.action] ?? '').join('');
-      const cls = ['ws', sp.big ? 'big' : '', pick ? (pick.ids.has(sp.i) ? 'pick' : 'dim') : '', on ? 'treated' : ''].join(' ');
-      return `<button type="button" class="${cls}" data-w="${sp.i}" style="left:${(sp.x * 100).toFixed(2)}%;top:${(sp.y * 100).toFixed(2)}%" title="${m ? woundLabel(m) : ''}">${on ? `<span class="ws-done">${on}</span>` : ''}</button>`;
+      const on = [...new Set(v.careLog.filter((c) => c.w === sp.i).map((c) => ITEM_ICON[c.action] ?? ''))].join('');
+      const bs = v.status === 'DEAD' ? null : bleedState(v, sp.i);           // la plaie saigne-t-elle encore ?
+      const cls = ['ws', sp.big ? 'big' : '', pick ? (pick.ids.has(sp.i) ? 'pick' : 'dim') : '', on ? 'treated' : '', bs ? `bs-${bs}` : ''].join(' ');
+      const tip = (m ? woundLabel(m) : '') + (bs ? ` · ${BLEED_TEXT[bs]}` : '');
+      const mark = bs === 'stop' ? '✓' : bs ? '🩸' : '';
+      return `<button type="button" class="${cls}" data-w="${sp.i}" style="left:${(sp.x * 100).toFixed(2)}%;top:${(sp.y * 100).toFixed(2)}%" title="${tip}">${on || bs ? `<span class="ws-done">${on}${mark ? `<i>${mark}</i>` : ''}</span>` : ''}</button>`;
     }).join('');
   }
   spotsBox.addEventListener('click', (e) => {
@@ -250,8 +254,30 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
   const evacStretch = $('evac-stretcher');
   const evacCancel = $('evac-cancel');
   const evacPrio = $('evac-priority');
+  const sinusBtn = $('sinus-btn');
+  const sinusStatus = $('sinus-status');
+  sinusBtn.addEventListener('click', () => {
+    if (!current || !onSinus) return;
+    const res = onSinus(current.id);
+    if (res) { toast.textContent = res.message; toast.classList.toggle('warn', !res.ok); }
+    refresh();
+  });
+  function refreshSinus(v) {
+    if (!onSinus) { $('sinus-title').hidden = sinusStatus.hidden = sinusBtn.hidden = true; return; }
+    const s = v.sinus;
+    sinusStatus.textContent = s ? `🏷 SINUS n° ${s.num} · FMA remplie${s.by ? ` (${s.by})` : ''}` : 'Non identifiée : ni bracelet SINUS ni FMA';
+    sinusStatus.className = `evac-status ${s ? 's-sinus' : 's-nosinus'}`;
+    sinusBtn.hidden = !!s;
+  }
   const evacAction = (mode) => () => {
     if (!current || !onEvac) return;
+    if (!current.sinus && onSinus && ['walk', 'stretcher', 'priority'].includes(mode) && !state.mpap) {
+      // bracelet SINUS + FMA obligatoires avant l'évacuation : on le dit et on montre le bouton
+      toast.textContent = SINUS_NEEDED;
+      toast.classList.add('warn');
+      sinusBtn.classList.remove('evac-blink'); void sinusBtn.offsetWidth; sinusBtn.classList.add('evac-blink');
+      return;
+    }
     if (!current.assignedTriage && ['walk', 'stretcher', 'priority', 'pma'].includes(mode) && !state.mpap) {
       // pas encore triée : on le dit, et on montre où trier
       toast.textContent = '⚠ Victime non triée : cliquez UD, UA, UR ou Impliqué sur la fiche (touches 1 à 4) avant de l\'évacuer.';
@@ -374,10 +400,13 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
           const who = (c.by || c.who) ? ` <span class="muted">(${c.by ?? c.who})</span>` : '';
           const wm = c.w != null ? woundsOf(v)[c.w] : null;
           const where = wm ? ` <span class="muted">· ${woundLabel(wm).split(' · ')[1]}</span>` : '';
-          return `<li class="${cls}">${state.mpap ? '' : `<span class="t">${formatTime(c.t)}</span>`}${it.group === 'position' ? 'Position : ' + it.label.toLowerCase() : it.label}${where}${who}</li>`;
+          const bs = v.status === 'DEAD' ? null : bleedOfCare(c);
+          const bleed = bs ? ` <span class="bleed bleed-${bs}">${bs === 'stop' ? '✓' : '🩸'} ${BLEED_TEXT[bs]}</span>` : '';
+          return `<li class="${cls}">${state.mpap ? '' : `<span class="t">${formatTime(c.t)}</span>`}${it.group === 'position' ? 'Position : ' + it.label.toLowerCase() : it.label}${where}${bleed}${who}</li>`;
         }).join('')
       : '<li class="muted">Aucun</li>';
 
+    refreshSinus(v);
     refreshEvac(v);
     refreshVitals(v);
     renderSpots(v);

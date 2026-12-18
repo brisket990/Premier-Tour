@@ -31,7 +31,8 @@ export function createSound({ customRings = true } = {}) {
   // voies séparées, réglables en jeu (menu du son, touche M)
   const ch = { phones: true, custom: customRings, outside: true };
   let ringBus = null, fileBus = null, outBus = null;
-  const busGain = () => ({ ring: ch.phones ? 1 : 0, file: ch.phones && ch.custom ? 1 : 0, out: ch.outside ? 1 : 0 });
+  const PV = () => CONFIG.ambience.phoneVolume ?? 1;           // sonneries plus discrètes que le reste
+  const busGain = () => ({ ring: ch.phones ? PV() : 0, file: ch.phones && ch.custom ? PV() : 0, out: ch.outside ? 1 : 0 });
 
   function ensure() {
     if (ctx) return ctx;

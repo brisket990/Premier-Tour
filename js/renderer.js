@@ -5,6 +5,7 @@
 import { TRIAGE, STATUS } from './config.js';
 import { figuresOn, drawFigure } from './figures.js';
 import { spritesOn, drawSpriteVictim, spriteHit } from './sprites.js';
+import { drawSinusTag } from './sinus.js';
 
 export function createRenderer(canvas, camera, cfg) {
   const ctx = canvas.getContext('2d');
@@ -37,8 +38,9 @@ export function createRenderer(canvas, camera, cfg) {
       if (v.evac?.state === 'pma') continue;           // prise en charge au PMA : plus sur le plan
       if (v.id === state.ui.hoveredId) { hovered = v; continue; }
       draw(ctx, v, false, timeSec);
+      if (v.sinus) drawSinusTag(ctx, v);
     }
-    if (hovered) draw(ctx, hovered, true, timeSec);     // toujours au-dessus
+    if (hovered) { draw(ctx, hovered, true, timeSec); if (hovered.sinus) drawSinusTag(ctx, hovered); }     // toujours au-dessus
 
     // 3. écran : lampe de poche puis infobulle
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

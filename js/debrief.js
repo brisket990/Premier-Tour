@@ -49,7 +49,13 @@ export function computeDebrief(state) {
   const redSeen = vs.filter((v) => v.truth.triage === 'RED' && v.seenAt != null);
   const atPMA = vs.filter((v) => v.evac?.state === 'pma');
   const redPMA = atPMA.filter((v) => v.truth.triage === 'RED' && v.evac.requestedAt != null);
+  // identification SINUS : victimes vivantes en jeu (hors UD) et évacuées
+  const alive = vs.filter((v) => v.status !== 'DEAD');
+  const evacuated = vs.filter((v) => (v.evac?.state ?? 'none') !== 'none');
   return {
+    sinus: alive.filter((v) => v.sinus).length,
+    sinusAlive: alive.length,
+    sinusMissing: evacuated.filter((v) => !v.sinus).length,
     pma: atPMA.length,
     pmaRed: atPMA.filter((v) => v.truth.triage === 'RED').length,
     pmaDelay: redPMA.length ? redPMA.reduce((s, v) => s + (v.evac.arrivedAt - v.evac.requestedAt), 0) / redPMA.length : null,
@@ -158,6 +164,8 @@ export function createDebrief(state, { history } = {}) {
         ${kpi(d.redDelay != null ? formatTime(d.redDelay) : '—', 'délai moyen d’examen des UA')}
         ${state.evac ? kpi(`${d.pmaRed}/${d.redTotal}`, 'UA arrivées au PMA', d.pmaRed ? 'good' : 'bad') : ''}
         ${state.evac ? kpi(d.pma, 'victimes au PMA (total)') : ''}
+        ${state.evac ? kpi(`${d.sinus}/${d.sinusAlive}`, 'victimes identifiées (bracelet SINUS + FMA)') : ''}
+        ${state.evac ? kpi(d.sinusMissing, 'évacuées sans bracelet SINUS', d.sinusMissing ? 'bad' : 'good') : ''}
         ${state.evac ? kpi(d.pmaDelay != null ? formatTime(d.pmaDelay) : '—', 'délai moyen demande → PMA des UA') : ''}
         ${kpi(d.cares.length, 'gestes réalisés par vous')}
         ${d.byOthers ? kpi(d.byOthers, 'gestes réalisés par les renforts et les pompiers') : ''}

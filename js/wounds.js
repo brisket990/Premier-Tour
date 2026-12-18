@@ -112,3 +112,32 @@ export function pickWound(v, action, need = 1) {
   const any = targetsFor(v, action).find((m) => !done.has(m.i));
   return any ? any.i : null;
 }
+
+// ---------- saignement d'une plaie après un geste (ce que l'équipe voit) ----------
+const HEMOSTASE = new Set(['tourniquet', 'compressive', 'hemostatic']);
+const RANK = { bleed: 0, slow: 1, stop: 2 };
+const STATE_OF = { stop: 'stop', excessive: 'stop', helpful: 'stop', slow: 'slow', useless: 'bleed', worsen: 'bleed' };
+export const BLEED_TEXT = { stop: 'ne saigne plus', slow: 'saigne moins', bleed: 'saigne toujours' };
+
+/** État du saignement d'une plaie traitée : 'stop' | 'slow' | 'bleed' (null : pas de geste d'hémostase dessus) */
+const CHAIN = [['thigh', 'knee', 'calf', 'leg', 'ankle', 'foot'], ['arm', 'elbow', 'forearm', 'hand']];
+const lvl = (r) => { for (const ch of CHAIN) { const k = ch.indexOf(r); if (k >= 0) return [ch, k]; } return [null, -1]; };
+/** Un garrot posé sur la plaie g arrête aussi la plaie m si elle est plus bas sur le même membre */
+function below(g, m) {
+  if (!g || !m || g.side !== m.side) return false;
+  const [cg, kg] = lvl(g.region), [cm, km] = lvl(m.region);
+  return cg && cg === cm && km > kg;
+}
+export function bleedState(v, i) {
+  let best = null;
+  const W = woundsOf(v);
+  for (const c of v.careLog) {
+    if (c.action === 'tourniquet' && c.w != null && c.w !== i && STATE_OF[c.kind] === 'stop' && below(W[c.w], W[i])) best = 'stop';
+    if (c.w !== i || !HEMOSTASE.has(c.action)) continue;
+    const s = STATE_OF[c.kind];
+    if (s && (best == null || RANK[s] > RANK[best])) best = s;
+  }
+  return best;
+}
+/** Même chose pour une ligne du journal des gestes */
+export const bleedOfCare = (c) => (HEMOSTASE.has(c.action) && c.w != null ? STATE_OF[c.kind] ?? null : null);

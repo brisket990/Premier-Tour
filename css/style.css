@@ -1112,3 +1112,24 @@ body.mobile .wound-menu { align-content: start; }
 .care-sec[data-sec="evac"].evac-blink #evac-stretcher,
 .care-sec[data-sec="evac"].evac-blink #evac-pma,
 .care-tabs [data-sec="evac"].evac-blink { animation: hs-flash .34s ease-in-out 3; }
+
+/* Saignement d'une plaie traitée : arrêté (vert), ralenti (orange), continue (rouge qui bat) */
+.wound-spots .ws.treated .ws-done { background: #37474f; }
+.wound-spots .ws-done i { font-style: normal; margin-left: 3px; }
+.wound-spots .ws.bs-stop { border: 2px solid #2e7d32; background: rgba(46, 125, 50, .18); }
+.wound-spots .ws.bs-stop .ws-done { background: #2e7d32; }
+.wound-spots .ws.bs-slow { border: 2px solid #ef6c00; background: rgba(239, 108, 0, .2); }
+.wound-spots .ws.bs-slow .ws-done { background: #ef6c00; }
+.wound-spots .ws.bs-bleed { border: 3px solid #d50000; background: rgba(213, 0, 0, .28); animation: ws-bleed 1.1s ease-in-out infinite; }
+.wound-spots .ws.bs-bleed .ws-done { background: #d50000; }
+@keyframes ws-bleed { 50% { box-shadow: 0 0 0 7px rgba(213, 0, 0, .35); } }
+.bleed { font-weight: 700; white-space: nowrap; }
+.bleed-stop { color: #66bb6a; }
+.bleed-slow { color: #ffa726; }
+.bleed-bleed { color: #ff5252; }
+
+/* Identification SINUS */
+.sinus-btn { background: #e3f2fd; color: #0d47a1; border: 1px solid #1565c0; font-weight: 700; }
+.evac-status.s-sinus { color: #90caf9; }
+.evac-status.s-nosinus { color: #ffb74d; }
+.sinus-btn.evac-blink { animation: hs-flash .34s ease-in-out 3; }

@@ -15,6 +15,7 @@ import { attachInput } from './input.js';
 import { createRenderer, pickVictim } from './renderer.js';
 import { createHud, formatTime } from './hud.js';
 import { createModal } from './modal.js';
+import { poseSinus, SINUS_NEEDED } from './sinus.js';
 import { createDebrief } from './debrief.js';
 import { initEvolution, applyCare, judgeTriage, expectedTriage } from './evolution.js';
 import { threatCard } from './assets.js';
@@ -332,7 +333,10 @@ async function boot() {
     },
   });
 
-  const evacDo = (v, m) => (m === 'walk' ? evac.walk(v) : m === 'cancel' ? evac.cancel(v) : m === 'priority' ? evac.prioritize(v)
+  // bracelet SINUS + FMA obligatoires avant d'évacuer (aussi pour les ordres venus des joueurs en réseau)
+  const evacDo = (v, m) => (!MPAP && !v.sinus && ['walk', 'stretcher', 'priority'].includes(m) && (v.evac?.state ?? 'none') === 'none'
+    ? { ok: false, message: SINUS_NEEDED } : evacDo0(v, m));
+  const evacDo0 = (v, m) => (m === 'walk' ? evac.walk(v) : m === 'cancel' ? evac.cancel(v) : m === 'priority' ? evac.prioritize(v)
     : m === 'unpriority' ? evac.unprioritize(v) : m === 'pma' ? evac.sendToPMA(v) : evac.requestStretcher(v));
   const hud = createHud();
   const checkScroll = setupScrollHints();
@@ -395,6 +399,12 @@ async function boot() {
       const res = what === 'free' ? rescuers.release(v) : rescuers.post(v);
       hud.update(state);
       return res;
+    },
+    onSinus: MPAP ? null : (id) => {
+      if (HOST) return hostOnly();
+      const v = state.byId.get(id);
+      if (PLAYER) { mpSend({ t: 'sinus', vid: id }, 'sinus'); if (v && !v.sinus) v.sinus = { num: '…', t: state.clock.elapsedMs }; return SENT; }
+      return poseSinus(state, v);
     },
     onEvac: (id, mode) => {
       const v = state.byId.get(id);
@@ -619,6 +629,12 @@ async function boot() {
             const m = msg.mode;
             const res = evacDo(v, m);
             if (res?.ok !== false) feed(a, { walk: `envoie ${v.id} à pied`, cancel: `annule l'évacuation de ${v.id}`, priority: `${v.id} prioritaire`, unpriority: `retire la priorité de ${v.id}`, pma: `${v.id} au PMA` }[m] ?? `demande un brancard pour ${v.id}`, v.id);
+            return res;
+          }
+          case 'sinus': {
+            if (!v) return null;
+            const res = poseSinus(state, v, a.name);
+            if (res.ok) feed(a, `pose le bracelet SINUS de ${v.id}`, v.id);
             return res;
           }
           case 'rescuer': {

@@ -15,6 +15,7 @@ import { CONFIG } from './config.js';
 import { createOrderPicker } from './orders.js';
 import { canWalk } from './evacuation.js';
 import { startMeasure, durationMs } from './vitals.js';
+import { poseSinus } from './sinus.js';
 
 export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}) {
   const C = { speedMps: 1.3, examineSec: 40, careSec: 30, doCare: true, requestEvac: true, walkEvac: true, ...(scenario.smurTeams ?? {}) };
@@ -111,6 +112,7 @@ export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}
     //  UR / impliqué → à pied s'il peut marcher, sinon brancardage normal ; UD : rien.
     if (evac && v.status !== 'DEAD' && cat !== 'BLACK' && (v.evac?.state ?? 'none') === 'none') {
       const walkOk = C.walkEvac && cat !== 'RED' && canWalk(v).ok;
+      if ((walkOk || C.requestEvac) && !v.sinus) poseSinus(state, v, tm.id);
       if (walkOk) { if (evac.walk(v, tm.id).ok) tm.evacs++; }
       else if (C.requestEvac && evac.requestStretcher(v, tm.id).ok) {
         tm.evacs++;

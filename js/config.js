@@ -106,6 +106,7 @@ export const CONFIG = {
   ambience: {
     defaults: { bubbles: true, phones: true, sound: true, outside: true, cine: true, music: true, rings: true, controls: true },
     volume: 0.6,
+    phoneVolume: 0.4,          // sonneries de téléphone (part du volume d'ambiance)
     //  Vos sonneries MP3 : déposez-les dans jeu/SMUR-Tri/sons/ sous les noms
     //  sonnerie-01.mp3, sonnerie-02.mp3, sonnerie-03.mp3… (numérotation continue,
     //  jusqu'à 30). Elles sont détectées automatiquement.
