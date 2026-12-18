@@ -548,6 +548,7 @@ export function createModal({ state, evac, onEvac, rescuers, onRescuer, onTriage
   let blinkTimer = null;
   function needsEvac(v) {
     if (!evac || !v || v.decoy || v.status === 'DEAD') return false;
+    if (v.assignedTriage === 'BLACK') return false;            // trié UD : pas d'évacuation à réclamer
     return (v.evac?.state ?? 'none') === 'none';
   }
   function requestClose() {
