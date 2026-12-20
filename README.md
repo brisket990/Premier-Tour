@@ -10,7 +10,7 @@
 
 *Formation aux Situations Sanitaires Exceptionnelles*
 
-[![Jouer](https://img.shields.io/badge/▶_Jouer-en_ligne-d32f2f?style=for-the-badge)](https://brisket990.github.io/SMUR-Tri/)
+[![Jouer](https://img.shields.io/badge/▶_Jouer-en_ligne-d32f2f?style=for-the-badge)](https://brisket990.github.io/Premier-Tour/)
 &nbsp;
 ![Navigateur](https://img.shields.io/badge/navigateur-sans_installation-1b2a3a?style=for-the-badge)
 &nbsp;
@@ -75,8 +75,15 @@ Les fiches et le tri attendu sont **chiffrés (AES-256)** : le jeu est public, m
 
 ## 🛠️ Technique
 
-- 100 % navigateur : HTML, CSS, JavaScript (modules ES, Canvas, Web Audio), aucune dépendance à installer.
-- Pensé pour **ordinateur et vidéoprojecteur** (pas de version téléphone).
+- 100 % navigateur : HTML, CSS, JavaScript (modules ES, Canvas, WebGL, Web Audio), aucune dépendance à installer.
+- Jouable sur **ordinateur, vidéoprojecteur et téléphone** (interface adaptée aux petits écrans).
+- **Vue 3D** (Bataclan) : salle en relief et personnages animés, rendus avec [Three.js](https://threejs.org) (inclus dans `js/vendor/three/`). Lampe torche qui suit le curseur, ombres, sorties de secours lumineuses. `?3d=0` dans l'adresse revient au plan 2D ; les scénarios sans relief restent en 2D.
+  - Commandes en plus : **Q / E** ou **clic droit glissé** pour tourner la vue ; la caméra plonge quand on zoome.
+  - Personnages : générés dans Blender avec MPFB (MakeHuman, ressources CC0) par `outils/blender/personnages.py` → `modeles/persos/*.glb` (poses : assis, allongé, PLS, jambes surélevées, inconscient, appel à l'aide, marche ; équipes SMUR, pompiers, secouristes).
+  - Décor : `outils/relief.py <scénario>` lit le plan et produit `relief.png` (hauteurs) et `lumieres.json`, corrigés à la main dans `relief-zones.json`.
+- **Sons** : ambiance de salle, alarme, sirènes, radio et voix de victimes enregistrées (`sons/bruitages/`, `sons/voix/victimes/`, musique `sons/musique/`), avec repli sur la synthèse si un fichier manque.
+
+<p align="center"><img src="docs/apercu-3d/2-fosse.jpg" width="49%" alt="Vue 3D : la fosse"> <img src="docs/apercu-3d/3-equipe-smur.jpg" width="49%" alt="Vue 3D : l'équipe SMUR auprès d'une victime"></p>
 - Multijoueur : un petit serveur Python sur le PC du formateur, les joueurs se connectent par le navigateur.
 
 ---

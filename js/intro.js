@@ -119,5 +119,5 @@ export function createIntro(state, scenario, plan, { team, pma, cri = null, came
     }
   }
 
-  return { start, update, draw, active: () => walkers.length > 0 };
+  return { start, update, draw, active: () => walkers.length > 0, walkers: () => walkers };
 }

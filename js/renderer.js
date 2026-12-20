@@ -20,7 +20,19 @@ export function createRenderer(canvas, camera, cfg) {
     camera.setViewport(innerWidth, innerHeight);
   }
 
+  let view3d = null;   // vue 3D (js/vue3d/) : le canvas 2D ne garde que les surimpressions
+
   function render(state, planImage, mouse, timeSec, dtSec) {
+    if (view3d) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      view3d.drawBadges(ctx, state);
+      for (const draw of overlays) draw(ctx);
+      const hv = state.ui.hoveredId != null ? state.victims.find((v) => v.id === state.ui.hoveredId) : null;
+      if (hv) drawTooltip(ctx, hv, mouse, camera, state.ui.hoverNote);
+      return;
+    }
     // 1. fond
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#07080b';
@@ -56,7 +68,7 @@ export function createRenderer(canvas, camera, cfg) {
     if (hovered) drawTooltip(ctx, hovered, mouse, camera, state.ui.hoverNote);
   }
 
-  return { resize, render, addOverlay: (fn) => overlays.push(fn) };
+  return { resize, render, addOverlay: (fn) => overlays.push(fn), set3D: (v) => { view3d = v; } };
 }
 
 // ---------- Cartes ----------

@@ -19,6 +19,13 @@ const LINES = {
     digital: ['Bip bip bip…', 'BIP BIP'], vibrate: ['BZZZ… BZZZ…', 'Vrrr… vrrr…'], file: ['♪ ♫ ♪', 'DRIIING !'] },
 };
 
+// répliques enregistrées (sons/voix/victimes/) : [fichier, texte de la bulle]
+const RECORDED = {
+  H: { talk: [['h-aidez-moi', 'Aidez-moi !'], ['h-ma-jambe', 'Ma jambe !']], shout: [['h-au-secours', 'AU SECOURS !']], breath: [['s-respirer', "J'arrive plus… à respirer…"]] },
+  F: { talk: [['f-j-ai-froid', "J'ai froid…"], ['f-ne-me-laissez-pas', 'Ne me laissez pas !'], ['f-mon-amie', 'Où est mon amie ?']] },
+};
+const RECORDED_SHARE = 0.55;          // part des bulles « parlées » quand un enregistrement convient
+
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const gcsOf = (txt) => { const m = /GCS\s*(\d+)/i.exec(txt ?? ''); return m ? +m[1] : null; };
 
@@ -53,7 +60,18 @@ export function createAmbience(state, camera, sound, opts) {
     if (!pool.length) return;
     const [v, kind] = pick(pool);
     const [l0, l1] = A.talk.lifeSec;
-    bubbles.push({ v, kind, text: pick(LINES[kind]), born: now, life: (l0 + Math.random() * (l1 - l0)) * 1000 });
+    let text = pick(LINES[kind]);
+    // voix enregistrée selon le sexe de la victime, plus forte près de la lampe
+    const sex = /^f/i.test(v.clinical?.sex ?? '') ? 'F' : /^h/i.test(v.clinical?.sex ?? '') ? 'H' : null;
+    const rec = sex && opts.sound && RECORDED[sex][kind];
+    if (rec && Math.random() < RECORDED_SHARE && sound.voice) {
+      const [file, line] = pick(rec);
+      const [sx, sy] = camera.worldToScreen(v.x, v.y);
+      const d = Math.hypot(sx - opts.mouse.x, sy - opts.mouse.y);
+      const onScreen = sx > 0 && sx < camera.vw && sy > 0 && sy < camera.vh;
+      if (sound.voice(file, { gain: (0.15 + 0.75 * Math.exp(-d / 380)) * (onScreen ? 1 : 0.45), pan: (sx - camera.vw / 2) / (camera.vw / 2) })) text = line;
+    }
+    bubbles.push({ v, kind, text, born: now, life: (l0 + Math.random() * (l1 - l0)) * 1000 });
   }
 
   function spawnPhone(now) {

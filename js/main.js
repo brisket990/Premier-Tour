@@ -290,7 +290,16 @@ async function boot() {
     if (cardOpts) cardOpts.noTimes = true;
   }
   const canvas = $('board');
-  const camera = new Camera();
+  // vue 3D si le scénario a un décor en relief (désactivable : ?3d=0)
+  const want3D = !/[?&]3d=0\b/.test(location.search);
+  let mod3d = null, view3d = null;
+  if (want3D) {
+    try {
+      const m = await import('./vue3d/scene3d.js');
+      if (await m.has3D(scenario)) mod3d = { ...m, ...(await import('./vue3d/camera3d.js')) };
+    } catch (e) { console.warn('Vue 3D indisponible :', e); }
+  }
+  const camera = mod3d ? new mod3d.Camera3D(pxPerM, CONFIG.zoom) : new Camera();
   const renderer = createRenderer(canvas, camera, CONFIG);
   renderer.resize();
   camera.fit(plan.w, plan.h, { rightReserve: MPAP ? 0 : hudWidth(), ...mobileFit() });
@@ -500,6 +509,18 @@ async function boot() {
       else team.goTo(v.x, v.y, v);
     },
   });
+
+  if (mod3d) {
+    try {
+      view3d = await mod3d.createScene3D({ scenario, plan, planImage, camera, mobile: isMobile(), team: !MPAP && !HOST ? team.team : null });
+      renderer.set3D(view3d);
+      document.body.classList.add('vue3d');
+    } catch (e) {
+      console.error('Vue 3D : échec, retour au plan 2D', e);
+      location.replace(location.pathname + (location.search ? location.search + '&' : '?') + '3d=0' + location.hash);
+      return;
+    }
+  }
 
   const decoyMax = CONFIG.access.decoys?.[0] + Math.floor(rng.next() * ((CONFIG.access.decoys?.[1] ?? 3) - (CONFIG.access.decoys?.[0] ?? 2) + 1)) || 0;
   let decoyUsed = 0;
@@ -874,8 +895,8 @@ async function boot() {
     voice: choice.ambience.sound,
   });
   if (authorized) window.sim.intro = intro;
-  renderer.addOverlay((ctx) => intro.draw(ctx));
-  if (!MPAP && !HOST) renderer.addOverlay((ctx) => team.draw(ctx, camera, performance.now(), { victim: modal.isOpen() ? modal.current() : null }));
+  if (!view3d) renderer.addOverlay((ctx) => intro.draw(ctx));   // vue 3D : les impliqués marchent en 3D
+  if (!MPAP && !HOST && !view3d) renderer.addOverlay((ctx) => team.draw(ctx, camera, performance.now(), { victim: modal.isOpen() ? modal.current() : null }));
   if (HOST || PLAYER) {
     renderer.addOverlay((ctx) => {
       const now = performance.now();
@@ -937,6 +958,10 @@ async function boot() {
     intro.update(dt);
     amb.update(dt);
     outside?.update();
+    if (view3d) {
+      const cur = modal.isOpen() ? modal.current() : null;
+      view3d.render(state, mouse, now / 1000, dt / 1000, { examined: cur && team.inReach(cur) ? cur : null, walkers: intro.walkers() });
+    }
     renderer.render(state, planImage, mouse, now / 1000, dt / 1000);
     if ((hudTimer += dt) > 200) { hud.update(state); modal.tick(); refreshCards(); checkEnd(); checkScroll(); hudTimer = 0; }
     requestAnimationFrame(frame);

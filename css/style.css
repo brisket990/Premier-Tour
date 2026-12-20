@@ -15,6 +15,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 
 #board { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: grab; }
+#board3d { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
 #board.dragging { cursor: grabbing; }
 #board.hovering { cursor: pointer; }
 

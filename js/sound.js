@@ -30,7 +30,7 @@ export function createSound({ customRings = true } = {}) {
   let filesLoaded = false;
   // voies séparées, réglables en jeu (menu du son, touche M)
   const ch = { phones: true, custom: customRings, outside: true };
-  let ringBus = null, fileBus = null, outBus = null;
+  let ringBus = null, fileBus = null, outBus = null, voiceBus = null;
   const PV = () => CONFIG.ambience.phoneVolume ?? 1;           // sonneries plus discrètes que le reste
   const busGain = () => ({ ring: ch.phones ? PV() : 0, file: ch.phones && ch.custom ? PV() : 0, out: ch.outside ? 1 : 0 });
 
@@ -46,8 +46,61 @@ export function createSound({ customRings = true } = {}) {
     ringBus = ctx.createGain(); ringBus.gain.value = g.ring; ringBus.connect(master);
     fileBus = ctx.createGain(); fileBus.gain.value = g.file; fileBus.connect(master);
     outBus = ctx.createGain(); outBus.gain.value = g.out; outBus.connect(master);
+    voiceBus = ctx.createGain(); voiceBus.gain.value = 1; voiceBus.connect(master);
     if (customRings) { filesLoaded = true; loadFiles(); }      // vos sonneries MP3 (désactivables dans ⚙ Options)
+    for (const f of Object.values(SFX)) buf(f);                  // bruitages enregistrés (sons/bruitages/)
     return ctx;
+  }
+
+  // ---------- bruitages enregistrés (MP3) : chargés à la demande, synthèse en secours ----------
+  const SFX = {
+    sirenNear: 'sons/bruitages/sirene-arrivee.mp3',
+    sirenFar: 'sons/bruitages/sirenes-loin.mp3',
+    radio: 'sons/bruitages/radio.mp3',
+    room: 'sons/bruitages/salle.mp3',
+    alarm: 'sons/bruitages/alarme.mp3',
+  };
+  const bufs = new Map();          // chemin → AudioBuffer, promesse en cours ou null (absent)
+  function buf(path) {
+    if (!ctx) return null;
+    if (!bufs.has(path)) {
+      bufs.set(path, fetch(path)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+        .then((a) => ctx.decodeAudioData(a))
+        .then((b) => { bufs.set(path, b); return b; })
+        .catch(() => { bufs.set(path, null); return null; }));
+    }
+    const b = bufs.get(path);
+    return b instanceof AudioBuffer ? b : null;
+  }
+  /** lit un tampon : départ différé (at), extrait (offset, dur), fondus, boucle */
+  function playBuf(b, { bus = outBus, gain = 1, pan = 0, at = 0, offset = 0, dur = null, fadeIn = 0.02, fadeOut = 0.05, loop = false } = {}) {
+    const t = ctx.currentTime + 0.03 + at;
+    const src = ctx.createBufferSource();
+    src.buffer = b; src.loop = loop;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + fadeIn);
+    const len = dur ?? b.duration - offset;
+    if (!loop) {
+      g.gain.setValueAtTime(gain, Math.max(t + fadeIn, t + len - fadeOut));
+      g.gain.linearRampToValueAtTime(0, t + len);
+    }
+    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    src.connect(g);
+    if (p) { p.pan.value = pan; g.connect(p).connect(bus); } else g.connect(bus);
+    src.start(t, offset);
+    if (!loop) src.stop(t + len + 0.05);
+    return {
+      gain: g,
+      stop(fade = 1) {
+        const n = ctx.currentTime;
+        g.gain.cancelScheduledValues(n);
+        g.gain.setValueAtTime(g.gain.value, n);
+        g.gain.linearRampToValueAtTime(0, n + fade);
+        try { src.stop(n + fade + 0.05); } catch { /* déjà arrêté */ }
+      },
+    };
   }
 
   // Détection automatique : sonnerie-01.mp3, sonnerie-02.mp3… jusqu'au premier manquant
@@ -215,6 +268,15 @@ export function createSound({ customRings = true } = {}) {
   /** Sirène « deux tons » qui s'approche pendant durSec secondes, puis s'arrête */
   function siren(durSec = 25, pan = 0, peak = 0.22) {
     if (!ensure()) return;
+    // enregistrement : la sirène s'approche et finit pile à l'arrivée
+    const rec = buf(peak > 0.1 ? SFX.sirenNear : SFX.sirenFar);
+    if (rec) {
+      const d = rec.duration;
+      const vol = peak > 0.1 ? 0.9 * peak / 0.22 : 0.35;
+      if (durSec >= d) playBuf(rec, { pan, gain: vol, at: durSec - d, fadeIn: 0.6, fadeOut: 1.2 });
+      else playBuf(rec, { pan, gain: vol, offset: d - durSec, fadeIn: 1.5, fadeOut: 1.2 });
+      return;
+    }
     const t = ctx.currentTime + 0.05;
     const osc = ctx.createOscillator();
     const lp = ctx.createBiquadFilter();
@@ -239,6 +301,13 @@ export function createSound({ customRings = true } = {}) {
   /** Grésillement de radio (voix brouillée, sans paroles) + bip de fin */
   function radio(pan = 0, level = 0.14) {
     if (!ensure()) return;
+    const rec = buf(SFX.radio);
+    if (rec) {
+      const dur = Math.min(rec.duration, 1.2 + Math.random() * 1.6);
+      playBuf(rec, { pan, gain: level * 4, offset: Math.random() * (rec.duration - dur), dur, fadeIn: 0.03, fadeOut: 0.08 });
+      tone(outBus, ctx.currentTime + dur + 0.1, 1300, 0.09, { type: 'sine', gain: level * 0.9 });
+      return;
+    }
     const t = ctx.currentTime + 0.05;
     const dur = 0.8 + Math.random() * 1.6;
     const src = ctx.createBufferSource();
@@ -259,9 +328,33 @@ export function createSound({ customRings = true } = {}) {
     tone(outBus, t + dur + 0.08, 1300, 0.09, { type: 'sine', gain: level * 0.9 });   // bip de fin d'émission
   }
 
+  // fond sonore en boucle (salle, alarme) : renvoie de quoi l'arrêter en fondu
+  function loop(name, level = 0.3, fadeIn = 3) {
+    if (!ensure()) return null;
+    const path = SFX[name];
+    let h = null, stopped = false;
+    const start = (b) => { if (b && !stopped) h = playBuf(b, { gain: level, loop: true, fadeIn }); };
+    const b = buf(path);
+    if (b) start(b); else Promise.resolve(bufs.get(path)).then(start);
+    return { stop(fade = 3) { stopped = true; h?.stop(fade); } };
+  }
+
+  /** réplique enregistrée d'une victime (sons/voix/victimes/<nom>.mp3) ; false si indisponible */
+  function voice(name, { gain = 0.8, pan = 0 } = {}) {
+    if (!ensure() || muted) return false;
+    const b = buf(`sons/voix/victimes/${name}.mp3`);
+    if (!b) return false;
+    playBuf(b, { bus: voiceBus, gain, pan: Math.max(-1, Math.min(1, pan)), fadeIn: 0.01, fadeOut: 0.15 });
+    return true;
+  }
+  const preloadVoices = (names) => { if (ensure()) for (const n of names) buf(`sons/voix/victimes/${n}.mp3`); };
+
   return {
     siren,
     radio,
+    loop,
+    voice,
+    preloadVoices,
     unlock: () => ensure()?.resume(),
     fileCount: () => files.length,        // à appeler sur un clic (règle des navigateurs)
     ring,

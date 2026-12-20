@@ -10,10 +10,22 @@ export function createOutside(state, sound, arrivals, { leadSec = 25 } = {}) {
   const pending = arrivals.map((a) => ({ ...a, done: false })).sort((a, b) => a.atMs - b.atMs);
   let nextRadio = rand(8, 20) * 1000;
   let nextDistant = rand(30, 60) * 1000;
+  // fond sonore : la salle (bourdonnement, larsen lointain) en continu,
+  // l'alarme incendie les premières minutes, puis coupée
+  let room = null, alarm = null, alarmDone = false;
+  const ALARM_MS = 100000;
 
   function update() {
-    if (!(state.clock.running || state.mpRunning) || state.over) return;
+    const live = (state.clock.running || state.mpRunning) && !state.over;
+    if (state.over) {
+      room?.stop(4); alarm?.stop(2); room = alarm = null;
+      return;
+    }
+    if (!live) return;
     const t = state.clock.elapsedMs;
+    if (!room) room = sound.loop?.('room', 0.32, 4) ?? null;
+    if (!alarmDone && !alarm && t < ALARM_MS) alarm = sound.loop?.('alarm', 0.09, 1.5) ?? null;
+    if (alarm && t >= ALARM_MS) { alarm.stop(5); alarm = null; alarmDone = true; }
     for (const a of pending) {
       if (!a.done && t >= a.atMs - leadSec * 1000) {
         a.done = true;

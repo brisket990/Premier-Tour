@@ -1,0 +1,262 @@
+{
+ "persos": [
+  {
+   "id": "h1",
+   "role": "victime",
+   "sexe": "M",
+   "age": 28,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "h2",
+   "role": "victime",
+   "sexe": "M",
+   "age": 34,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "h3",
+   "role": "victime",
+   "sexe": "M",
+   "age": 22,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "h4",
+   "role": "victime",
+   "sexe": "M",
+   "age": 45,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "f1",
+   "role": "victime",
+   "sexe": "F",
+   "age": 26,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "f2",
+   "role": "victime",
+   "sexe": "F",
+   "age": 31,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "f3",
+   "role": "victime",
+   "sexe": "F",
+   "age": 24,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "f4",
+   "role": "victime",
+   "sexe": "F",
+   "age": 41,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "s1",
+   "role": "victime",
+   "sexe": "M",
+   "age": 72,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "s2",
+   "role": "victime",
+   "sexe": "F",
+   "age": 68,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "e1",
+   "role": "victime",
+   "sexe": "M",
+   "age": 10,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "e2",
+   "role": "victime",
+   "sexe": "F",
+   "age": 9,
+   "anims": [
+    "debout",
+    "marche",
+    "assis",
+    "demi_assis",
+    "allonge",
+    "inconscient",
+    "jambes",
+    "flechi",
+    "appel",
+    "pls"
+   ]
+  },
+  {
+   "id": "smur",
+   "role": "equipe",
+   "sexe": "M",
+   "age": 38,
+   "anims": [
+    "debout",
+    "marche",
+    "genou",
+    "radio",
+    "porter",
+    "porter_marche"
+   ]
+  },
+  {
+   "id": "pompier",
+   "role": "equipe",
+   "sexe": "M",
+   "age": 30,
+   "anims": [
+    "debout",
+    "marche",
+    "genou",
+    "radio",
+    "porter",
+    "porter_marche"
+   ]
+  },
+  {
+   "id": "secouriste",
+   "role": "equipe",
+   "sexe": "F",
+   "age": 27,
+   "anims": [
+    "debout",
+    "marche",
+    "genou",
+    "radio",
+    "porter",
+    "porter_marche"
+   ]
+  }
+ ]
+}

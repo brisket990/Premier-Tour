@@ -1,0 +1,626 @@
+// ============================================================
+//  Vue 3D (Three.js) : salle en relief + personnages Blender
+// ============================================================
+//  La simulation ne change pas : cette vue lit state.victims et
+//  l'équipe à chaque image et les montre en 3D. Le canvas 2D reste
+//  au-dessus (transparent) pour les bulles, badges et infobulles.
+//
+//  Fichiers d'un scénario 3D (outils/relief.py) :
+//   relief.png    hauteur des murs, sièges, scène… (1 niveau = 1 cm)
+//   lumieres.json sorties de secours, projecteurs, sols surélevés
+//  Personnages : modeles/persos/*.glb (outils/blender/personnages.py)
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { TRIAGE, STATUS } from '../config.js';
+import { posture } from '../figures.js';
+
+const MODELES = 'modeles/persos/';
+
+// petit hachage stable (choix du modèle, orientation…)
+function hash(s) {
+  let h = 2166136261;
+  for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0) / 4294967296;
+}
+
+function loadImg(url) {
+  return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+}
+
+function inPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// Le scénario a-t-il un décor 3D ? (et le navigateur, WebGL 2 ?)
+export async function has3D(scenario) {
+  try {
+    if (!document.createElement('canvas').getContext('webgl2')) return false;
+    const r = await fetch(scenario.base + 'relief.png', { method: 'HEAD' });
+    return r.ok;
+  } catch { return false; }
+}
+
+// ---------- Salle : maillage du relief (rectangles fusionnés) ----------
+
+// wallH : murs coupés à mi-hauteur (vue en coupe), pour voir dans les pièces
+function buildVenue(relief, cell, k, plan, wallH = 1.5) {
+  const { w, h, d } = relief;
+  const used = new Uint8Array(w * h);
+  const pos = [], uv = [], col = [], idx = [];
+  const s = cell * k;                                    // taille d'une cellule en mètres
+  const quad = (a, b, c, e, shade) => {
+    const n = pos.length / 3;
+    for (const [p, sh] of [[a, shade[0]], [b, shade[1]], [c, shade[2]], [e, shade[3]]]) {
+      pos.push(p[0] * s, p[1], p[2] * s);
+      uv.push((p[3] ?? p[0]) * cell / plan.w, 1 - (p[4] ?? p[2]) * cell / plan.h);
+      col.push(sh, sh, sh);
+    }
+    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  };
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[y * w + x]);
+  // un côté a-t-il au moins une cellule voisine plus basse ?
+  const lowerAlong = (x0, y0, x1, y1, dx, dy, hv) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (at(x + dx, y + dy) < hv) return true;
+    return false;
+  };
+  const TOP = 1, HI = 0.5, LO = 0.16;                    // ombrage figé : pied des murs plus sombre
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, hv = d[i];
+      if (!hv || used[i]) continue;
+      let x2 = x;
+      while (x2 + 1 < w && d[i + x2 + 1 - x] === hv && !used[i + x2 + 1 - x]) x2++;
+      let y2 = y;
+      grow: while (y2 + 1 < h) {
+        for (let xx = x; xx <= x2; xx++) { const j = (y2 + 1) * w + xx; if (d[j] !== hv || used[j]) break grow; }
+        y2++;
+      }
+      for (let yy = y; yy <= y2; yy++) used.fill(1, yy * w + x, yy * w + x2 + 1);
+      const H = hv >= 200 ? wallH : hv / 100, X0 = x, X1 = x2 + 1, Y0 = y, Y1 = y2 + 1;
+      quad([X0, H, Y0], [X0, H, Y1], [X1, H, Y1], [X1, H, Y0], [TOP, TOP, TOP, TOP]);
+      // côtés (texture du bord supérieur étirée vers le bas)
+      if (lowerAlong(x, y, x2, y, 0, -1, hv)) quad([X1, H, Y0], [X1, 0, Y0, X1, Y0], [X0, 0, Y0, X0, Y0], [X0, H, Y0], [HI, LO, LO, HI]);
+      if (lowerAlong(x, y2, x2, y2, 0, 1, hv)) quad([X0, H, Y1], [X0, 0, Y1, X0, Y1], [X1, 0, Y1, X1, Y1], [X1, H, Y1], [HI, LO, LO, HI]);
+      if (lowerAlong(x, y, x, y2, -1, 0, hv)) quad([X0, H, Y0], [X0, 0, Y0, X0, Y0], [X0, 0, Y1, X0, Y1], [X0, H, Y1], [HI, LO, LO, HI]);
+      if (lowerAlong(x2, y, x2, y2, 1, 0, hv)) quad([X1, H, Y1], [X1, 0, Y1, X1, Y1], [X1, 0, Y0, X1, Y0], [X1, H, Y0], [HI, LO, LO, HI]);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+async function loadRelief(url) {
+  const img = await loadImg(url);
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(img, 0, 0);
+  const px = x.getImageData(0, 0, img.width, img.height).data;
+  const d = new Uint8Array(img.width * img.height);
+  for (let i = 0; i < d.length; i++) d[i] = px[i * 4];
+  return { w: img.width, h: img.height, d };
+}
+
+// ---------- Choix du personnage et de son attitude ----------
+
+function modelFor(v) {
+  const c = v.clinical ?? {};
+  const r = hash(v.id);
+  const fem = c.sex ? /^f/i.test(c.sex) : r < 0.45;
+  const age = +c.age || 0;
+  if (age && age < 14) return fem ? 'e2' : 'e1';
+  if (age >= 62) return fem ? 's2' : 's1';
+  const n = 1 + Math.floor(hash(v.id + '#') * 4);
+  return (fem ? 'f' : 'h') + n;
+}
+
+const LYING = new Set(['allonge', 'inconscient', 'jambes', 'flechi', 'appel', 'pls']);
+
+function clipFor(v) {
+  const ev = v.evac?.state;
+  if (ev === 'walking') return 'marche';
+  if (ev === 'loading' || ev === 'transport') return 'allonge';
+  if (v.status === STATUS.DEAD) return 'inconscient';
+  switch (v.position) {
+    case 'pls': return 'pls';
+    case 'posSit': return 'demi_assis';
+    case 'posLegs': return 'jambes';
+    case 'posFlexed': return 'flechi';
+    case 'posFlat': return 'allonge';
+    default: break;
+  }
+  const p = posture(v);
+  if (p === 'still') return 'inconscient';
+  if (p === 'sit') return 'assis';
+  if (p === 'pls') return 'pls';
+  return hash(v.id + 'appel') < 0.35 ? 'appel' : 'allonge';
+}
+
+// ---------- Scène ----------
+
+export async function createScene3D({ scenario, plan, planImage, camera, mobile = false, team = null }) {
+  const k = camera.k;
+  const [relief, lum] = await Promise.all([
+    loadRelief(scenario.base + 'relief.png'),
+    fetch(scenario.base + 'lumieres.json').then((r) => r.json()).catch(() => ({ cell: 3, lumieres: [], sols: [] })),
+  ]);
+  const cell = lum.cell ?? Math.round(plan.w / relief.w);
+
+  // --- rendu WebGL, sous le canvas 2D ---
+  const canvas = document.createElement('canvas');
+  canvas.id = 'board3d';
+  const board = document.getElementById('board');
+  board.parentNode.insertBefore(canvas, board);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.25 : 1.75));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05060a);
+  scene.fog = new THREE.FogExp2(0x05060a, 0.006);
+
+  // --- sol : le plan de salle ---
+  const planTex = new THREE.Texture(planImage);
+  planTex.colorSpace = THREE.SRGBColorSpace;
+  planTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  planTex.needsUpdate = true;
+  const W = plan.w * k, H = plan.h * k;
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(W, H),
+    // le plan garde sa propre luminosité (émissif) : on n'a pas à sur-éclairer la salle,
+    // ce qui brûlerait les personnages
+    new THREE.MeshStandardMaterial({ map: planTex, emissiveMap: planTex, emissive: 0xffffff, emissiveIntensity: mobile ? 0.75 : 0.5, roughness: 0.78, metalness: 0.05 }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(W / 2, 0, H / 2);
+  floor.receiveShadow = true;
+  scene.add(floor);
+  const outside = new THREE.Mesh(new THREE.PlaneGeometry(W * 8, H * 8), new THREE.MeshStandardMaterial({ color: 0x07080b, roughness: 1 }));
+  outside.rotation.x = -Math.PI / 2;
+  outside.position.set(W / 2, -0.02, H / 2);
+  outside.receiveShadow = true;
+  scene.add(outside);
+
+  // --- murs, sièges, scène, comptoir ---
+  const venue = new THREE.Mesh(
+    buildVenue(relief, cell, k, plan),
+    new THREE.MeshStandardMaterial({ map: planTex, emissiveMap: planTex, emissive: 0xffffff, emissiveIntensity: mobile ? 0.45 : 0.28, vertexColors: true, roughness: 0.85, metalness: 0.02 }),
+  );
+  venue.castShadow = true;
+  venue.receiveShadow = true;
+  scene.add(venue);
+
+  // hauteur du sol (scène surélevée…) sous un point du plan
+  const sols = lum.sols ?? [];
+  const floorAt = (px, py) => {
+    for (const s of sols) if (inPoly(px, py, s.poly)) return s.h;
+    return 0;
+  };
+
+  // --- lumières ---
+  const hemi = new THREE.HemisphereLight(0x9aa8d0, 0x2a2228, mobile ? 1.5 : 0.9);
+  scene.add(hemi);
+  const moon = new THREE.DirectionalLight(0xa8b8ff, mobile ? 0.8 : 0.5);
+  moon.position.set(W * 0.3, 40, H * 1.2);
+  moon.target.position.set(W / 2, 0, H / 2);
+  scene.add(moon, moon.target);
+
+  const glowMat = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+  for (const l of lum.lumieres ?? []) {
+    const x = l.x * k, z = l.y * k;
+    if (l.type === 'exit') {
+      // pavé lumineux « SORTIE » + halo rouge
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.42), glowMat(new THREE.Color(3, 0.25, 0.18)));
+      sign.position.set(x, 1.75, z);
+      scene.add(sign);
+      if (!mobile) {
+        const p = new THREE.PointLight(0xff2a18, 6, 7, 1.6);
+        p.position.set(x, 1.6, z);
+        scene.add(p);
+      }
+    } else if (l.type === 'scene') {
+      const colors = [0xff3d9a, 0x5a6bff, 0xffb347];
+      const sp = new THREE.SpotLight(colors[Math.floor(hash(l.x) * 3)], 45, 22, 0.42, 0.7, 1.4);
+      sp.position.set(x, 7.5, z + 3);
+      sp.target.position.set(x + (hash(l.y) - 0.5) * 3, floorAt(l.x, l.y), z + 4);
+      scene.add(sp, sp.target);
+    }
+  }
+
+  // lampe torche : tenue par le regard du joueur, elle suit le curseur
+  const torch = new THREE.SpotLight(0xffe7c4, mobile ? 30 : 38, 0, 0.36, 0.55, 1.25);
+  torch.castShadow = true;
+  torch.shadow.mapSize.set(mobile ? 512 : 1024, mobile ? 512 : 1024);
+  torch.shadow.bias = -0.0004;
+  torch.shadow.normalBias = 0.03;
+  torch.shadow.camera.near = 0.5;
+  torch.shadow.camera.far = 80;
+  scene.add(torch, torch.target);
+  // lanterne de l'équipe : petite lumière chaude autour du SMUR
+  const lantern = new THREE.PointLight(0xffd29a, 6, 9, 2);
+  scene.add(lantern);
+
+  // --- post-traitement : halo des lumières vives ---
+  let composer = null, bloom = null;
+  if (!mobile) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera.cam));
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.5, 1.6);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+  }
+
+  // --- personnages ---
+  const loader = new GLTFLoader();
+  const gltfs = new Map();
+  const loadModel = (id) => {
+    if (!gltfs.has(id)) gltfs.set(id, loader.loadAsync(MODELES + id + '.glb').then((g) => { g.userData.id = id; return g; }));
+    return gltfs.get(id);
+  };
+  // Les matériaux exportés par MPFB sont tous en « transparence » : on les
+  // rend opaques (peau, vêtements, yeux) ou découpés (cils, sourcils, cheveux),
+  // sinon les couches se mélangent mal à l'affichage.
+  function fixMaterials(gltf, id) {
+    if (gltf.userData.fixed) return;
+    gltf.userData.fixed = true;
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [o.material].flat()) {
+        const n = (m.name ?? '').toLowerCase();
+        const fine = /eyebrow|eyelash|hair|short0|long0|bob0|ponytail|braid|afro/.test(n);
+        m.transparent = false;
+        m.depthWrite = true;
+        m.alphaTest = fine ? 0.45 : 0.5;
+        m.alphaToCoverage = fine && !mobile;
+        m.side = fine ? THREE.DoubleSide : THREE.FrontSide;
+        m.clearcoat = 0;
+        m.roughness = /body/.test(n) ? 0.62 : 0.88;
+        if (/worksuit/.test(n) && id === 'smur') m.color.setScalar(0.7);   // blanc moins éblouissant sous la lampe
+        m.needsUpdate = true;
+      }
+    });
+  }
+  function instantiate(gltf) {
+    fixMaterials(gltf, gltf.userData.id);
+    const obj = SkeletonUtils.clone(gltf.scene);
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      o.frustumCulled = false;                  // la boîte englobante de repos ne suit pas les poses allongées
+    });
+    const mixer = new THREE.AnimationMixer(obj);
+    const clips = new Map(gltf.animations.map((a) => [a.name, a]));
+    return { obj, mixer, clips, actions: new Map(), cur: null };
+  }
+  function play(p, name, fade = 0.45) {
+    if (p.cur === name || !p.clips.has(name)) return;
+    let a = p.actions.get(name);
+    if (!a) { a = p.mixer.clipAction(p.clips.get(name)); p.actions.set(name, a); }
+    const old = p.cur ? p.actions.get(p.cur) : null;
+    a.reset().setEffectiveWeight(1).play();
+    if (old) { a.crossFadeFrom(old, fade, false); }
+    p.cur = name;
+  }
+
+  // anneaux au sol (tri, survol, état critique)
+  const ringGeo = new THREE.RingGeometry(0.78, 0.92, 48).rotateX(-Math.PI / 2);
+  const thinGeo = new THREE.RingGeometry(0.96, 1.02, 48).rotateX(-Math.PI / 2);
+  const discGeo = new THREE.CircleGeometry(0.78, 40).rotateX(-Math.PI / 2);
+  const ringMat = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false });
+  const TRI = Object.fromEntries(Object.entries(TRIAGE).map(([key, t]) => [key, new THREE.Color(t.color).multiplyScalar(2.4)]));
+
+  const people = new Map();                      // id victime → personnage
+  const box = new THREE.Box3(), hitPt = new THREE.Vector3();
+
+  function addVictim(v) {
+    const p = { v, ready: false, obj: null, hit: new THREE.Box3(), boxClip: null, last: { x: v.x, y: v.y }, yaw: hash(v.id + 'yaw') * Math.PI * 2 };
+    const g = new THREE.Group();
+    p.group = g;
+    p.ring = new THREE.Mesh(ringGeo, ringMat(0xffffff));
+    p.disc = new THREE.Mesh(discGeo, ringMat(0xffffff, 0.12));
+    p.halo = new THREE.Mesh(thinGeo, ringMat(0xb8c4d0, 0.7));
+    p.crit = new THREE.Mesh(thinGeo, ringMat(0xff2a1e, 0.8));
+    for (const m of [p.ring, p.disc, p.halo, p.crit]) { m.position.y = 0.025; m.renderOrder = 2; m.visible = false; g.add(m); }
+    scene.add(g);
+    people.set(v.id, p);
+    loadModel(modelFor(v)).then((gltf) => {
+      Object.assign(p, instantiate(gltf));
+      // léger écart de taille entre personnes
+      p.obj.scale.setScalar(0.94 + hash(v.id + 's') * 0.1);
+      g.add(p.obj);
+      p.ready = true;
+    }).catch((e) => console.warn('Personnage 3D indisponible :', e));
+  }
+
+  // --- équipe SMUR du joueur (trio) ---
+  const crew = [];
+  const crewState = { x: 0, y: 0, moving: false, heading: 0 };
+  const reach = new THREE.Group();
+  const reachRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), ringMat(0x78c8ff, 0.75));
+  const reachDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), ringMat(0x78c8ff, 0.06));
+  reach.add(reachRing, reachDisc);
+  reach.position.y = 0.02;
+  reach.visible = false;
+  scene.add(reach);
+  const pathGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const path = new THREE.Line(pathGeo, new THREE.LineDashedMaterial({ color: 0x78c8ff, dashSize: 0.5, gapSize: 0.35, transparent: true, opacity: 0.9, toneMapped: false }));
+  path.visible = false;
+  path.renderOrder = 3;
+  scene.add(path);
+  if (team) {
+    loadModel('smur').then((gltf) => {
+      for (let i = 0; i < 3; i++) {
+        const p = instantiate(gltf);
+        p.obj.scale.setScalar(0.97 + i * 0.03);
+        scene.add(p.obj);
+        play(p, 'debout');
+        p.mixer.setTime(i * 0.7);
+        crew.push(p);
+      }
+    }).catch((e) => console.warn('Équipe 3D indisponible :', e));
+  }
+
+  // décalages du trio : en marche (colonne), à l'arrêt (en cercle), autour d'une victime (à genoux)
+  const FORM = [[0, 0], [-0.75, 0.7], [0.75, 0.75]];
+  function updateCrew(dt, now, examined) {
+    if (!team || !crew.length) return;
+    const t = team;
+    const dx = t.x - crewState.x, dy = t.y - crewState.y;
+    const moved = Math.hypot(dx, dy);
+    crewState.moving = moved > 0.02;
+    if (crewState.moving) crewState.heading = Math.atan2(dx, dy);
+    crewState.x = t.x; crewState.y = t.y;
+    const kneel = examined && !crewState.moving;
+    crew.forEach((p, i) => {
+      let px, pz, face;
+      if (kneel) {
+        const a = crewState.heading + Math.PI + (i - 1) * 0.9;
+        px = examined.x * k + Math.sin(a) * 0.85;
+        pz = examined.y * k + Math.cos(a) * 0.85;
+        face = Math.atan2(examined.x * k - px, examined.y * k - pz);
+        play(p, i === 2 ? 'radio' : 'genou');
+      } else {
+        const [ox, oz] = FORM[i];
+        const h = crewState.heading, c = Math.cos(h), s = Math.sin(h);
+        px = t.x * k + ox * c + oz * s;
+        pz = t.y * k - ox * s + oz * c;
+        face = h;
+        play(p, crewState.moving ? 'marche' : (i === 2 ? 'radio' : 'debout'));
+      }
+      // déplacement amorti (pas de téléportation quand on change de formation)
+      const o = p.obj.position;
+      const a = Math.min(1, dt * 6);
+      o.x += (px - o.x) * a; o.z += (pz - o.z) * a;
+      o.y = floorAt(o.x / k, o.z / k);
+      let dr = face - p.obj.rotation.y;
+      dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+      p.obj.rotation.y += dr * Math.min(1, dt * 8);
+      p.mixer.update(dt);
+    });
+    // périmètre d'action et trajet
+    reach.visible = true;
+    reach.position.set(t.x * k, floorAt(t.x, t.y) + 0.02, t.y * k);
+    reach.scale.setScalar(t.reach * k);
+    reachRing.material.opacity = 0.55 + 0.2 * Math.sin(now * 3);
+    const tg = t.target;
+    path.visible = !!tg;
+    if (tg) {
+      const gx = tg.victim ? tg.victim.x : tg.x, gy = tg.victim ? tg.victim.y : tg.y;
+      const pp = pathGeo.attributes.position;
+      pp.setXYZ(0, t.x * k, 0.05, t.y * k);
+      pp.setXYZ(1, gx * k, 0.05, gy * k);
+      pp.needsUpdate = true;
+      path.computeLineDistances();
+    }
+    lantern.position.set(t.x * k, floorAt(t.x, t.y) + 3.4, t.y * k);
+  }
+
+  // --- victimes : position, attitude, marquages ---
+  function updateVictims(state, dt, now) {
+    const seen = new Set();
+    for (const v of state.victims) {
+      seen.add(v.id);
+      let p = people.get(v.id);
+      if (!p) { addVictim(v); p = people.get(v.id); }
+      p.v = v;
+      const gone = v.evac?.state === 'pma';
+      p.group.visible = !gone;
+      if (gone) continue;
+      // orientation : vers la marche, sinon fixe
+      const mdx = v.x - p.last.x, mdy = v.y - p.last.y;
+      if (Math.hypot(mdx, mdy) > 0.05) p.yaw = Math.atan2(mdx, mdy);
+      const movedBy = [mdx * k, mdy * k];
+      p.last.x = v.x; p.last.y = v.y;
+      const lift = (v.evac?.state === 'loading' || v.evac?.state === 'transport') ? 0.65 : 0;
+      p.group.position.set(v.x * k, floorAt(v.x, v.y) + lift, v.y * k);
+      // marquages au sol
+      const tri = v.assignedTriage && TRI[v.assignedTriage];
+      p.ring.visible = !!tri;
+      p.disc.visible = !!tri;
+      if (tri) { p.ring.material.color.copy(tri); p.disc.material.color.copy(tri); }
+      p.halo.visible = v.id === state.ui.hoveredId;
+      p.crit.visible = v.status === STATUS.CRITICAL;
+      if (p.crit.visible) { p.crit.material.opacity = 0.35 + 0.45 * Math.sin(now * 6); p.crit.scale.setScalar(1.08 + 0.05 * Math.sin(now * 6)); }
+      if (!p.ready) continue;
+      const clip = clipFor(v);
+      if (clip !== p.cur) {
+        const first = !p.cur;
+        play(p, clip);
+        if (first) p.mixer.setTime(hash(v.id + clip) * 3);     // respirations désynchronisées
+      }
+      // les morts ne respirent plus
+      const act = p.actions.get(p.cur);
+      if (act) act.timeScale = v.status === STATUS.DEAD ? 0 : 1;
+      p.obj.rotation.y = p.yaw;
+      p.mixer.update(dt);
+      // zone cliquable : boîte de la pose, recalculée au changement d'attitude
+      if (p.boxClip !== p.cur || p.boxAge++ > 120) {
+        p.group.updateMatrixWorld(true);
+        box.setFromObject(p.obj, true);
+        p.hit.copy(box).expandByScalar(0.08);
+        p.boxClip = p.cur; p.boxAge = 0;
+      } else if (movedBy[0] || movedBy[1] || lift) {
+        p.hit.translate(hitPt.set(movedBy[0], 0, movedBy[1]));
+      }
+    }
+    for (const [id, p] of people) if (!seen.has(id)) { scene.remove(p.group); people.delete(id); }
+  }
+
+  // --- impliqués qui se relèvent et marchent vers l'équipe puis le PMA (intro) ---
+  const walkerPool = new Map();                  // objet marcheur → personnage
+  const WALK_MODELS = ['h1', 'h2', 'h3', 'h4', 'f1', 'f2', 'f3', 'f4', 's1', 's2'];
+  const maxWalkers = mobile ? 16 : 60;
+  function updateWalkers(list, dt) {
+    const alive = new Set(list ?? []);
+    for (const [w, p] of walkerPool) if (!alive.has(w)) { if (p.obj) scene.remove(p.obj); walkerPool.delete(w); }
+    if (!list) return;
+    let n = 0;
+    for (const w of list) {
+      if (++n > maxWalkers) break;
+      let p = walkerPool.get(w);
+      if (!p) {
+        p = { ready: false, last: { x: w.x, y: w.y }, yaw: w.seed };
+        walkerPool.set(w, p);
+        loadModel(WALK_MODELS[Math.floor(w.seed * 997) % WALK_MODELS.length]).then((gltf) => {
+          if (!walkerPool.has(w)) return;
+          Object.assign(p, instantiate(gltf));
+          scene.add(p.obj);
+          p.ready = true;
+        }).catch(() => {});
+      }
+      if (!p.ready) continue;
+      const dx = w.x - p.last.x, dy = w.y - p.last.y;
+      if (Math.hypot(dx, dy) > 0.05) p.yaw = Math.atan2(dx, dy);
+      p.last.x = w.x; p.last.y = w.y;
+      play(p, w.phase === 'wait' ? (w.age < w.wait * 0.6 ? 'assis' : 'debout') : 'marche', 0.35);
+      p.obj.visible = w.alpha > 0.25;
+      p.obj.position.set(w.x * k, floorAt(w.x, w.y), w.y * k);
+      let dr = p.yaw - p.obj.rotation.y;
+      dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+      p.obj.rotation.y += dr * Math.min(1, dt * 8);
+      p.mixer.update(dt * (w.phase === 'wait' ? 1 : w.spd / (3.2 / k) * 1.3));
+    }
+  }
+
+  // --- clic : rayon contre les boîtes des personnages ---
+  camera.picker = (ray) => {
+    let best = null, bestD = Infinity;
+    for (const p of people.values()) {
+      if (!p.group.visible || !p.ready || p.hit.isEmpty()) continue;
+      if (!ray.ray.intersectBox(p.hit, hitPt)) continue;
+      const d = hitPt.distanceToSquared(ray.ray.origin);
+      if (d < bestD) { bestD = d; best = p.v; }
+    }
+    return best;
+  };
+
+  // --- lampe torche : suit le curseur, avec un léger retard ---
+  const aim = { x: plan.w / 2, y: plan.h / 2, init: false };
+  const tmpV = new THREE.Vector3();
+  function updateTorch(mouse, dt) {
+    const sx = mouse?.inside === false || mobile ? camera.vw / 2 : mouse.x;
+    const sy = mouse?.inside === false || mobile ? camera.vh / 2 : mouse.y;
+    const [gx, gy] = camera.ground(sx, sy);
+    const a = aim.init ? Math.min(1, dt * 10) : 1;
+    aim.x += (gx - aim.x) * a; aim.y += (gy - aim.y) * a; aim.init = true;
+    const tx = aim.x * k, tz = aim.y * k, ty = floorAt(aim.x, aim.y);
+    // la lampe est du côté de la caméra, en hauteur : ombres derrière les obstacles
+    tmpV.set(camera.cam.position.x - tx, 0, camera.cam.position.z - tz).normalize();
+    torch.position.set(tx + tmpV.x * 5, ty + 7.5, tz + tmpV.z * 5);
+    torch.target.position.set(tx, ty, tz);
+    torch.target.updateMatrixWorld();
+    // le cône s'élargit quand on dézoome (on garde un halo lisible)
+    const span = Math.min(0.75, Math.max(0.3, 0.36 * Math.sqrt(camera.fitZoom * 3.2 / camera.zoom)));
+    torch.angle = span;
+  }
+
+  // --- rotation de la vue : clic droit glissé, Q / E ---
+  let rot = null;
+  board.addEventListener('contextmenu', (e) => e.preventDefault());
+  board.addEventListener('pointerdown', (e) => { if (e.button === 2) { rot = e.clientX; board.setPointerCapture?.(e.pointerId); } });
+  board.addEventListener('pointermove', (e) => { if (rot != null) { camera.rotate((e.clientX - rot) * 0.006); rot = e.clientX; } });
+  board.addEventListener('pointerup', (e) => { if (e.button === 2) rot = null; });
+  const keys = new Set();
+  addEventListener('keydown', (e) => { if (!e.target.closest?.('input, textarea, select')) keys.add(e.key.toLowerCase()); });
+  addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  addEventListener('blur', () => keys.clear());
+
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    canvas.style.width = '100vw';
+    canvas.style.height = '100vh';
+    composer?.setSize(innerWidth, innerHeight);
+    bloom?.resolution.set(innerWidth / 2, innerHeight / 2);
+  }
+  resize();
+  addEventListener('resize', resize);
+
+  function render(state, mouse, now, dtSec, { examined = null, walkers = null } = {}) {
+    const dt = Math.min(0.1, dtSec);
+    if (keys.has('q')) camera.rotate(-dt * 1.4);
+    if (keys.has('e')) camera.rotate(dt * 1.4);
+    camera.sync();
+    updateVictims(state, dt, now);
+    updateCrew(dt, now, examined);
+    updateWalkers(walkers, dt);
+    updateTorch(mouse, dt);
+    if (composer) composer.render(dt);
+    else renderer.render(scene, camera.cam);
+  }
+
+  // badges au-dessus des personnages (canvas 2D) : soins, garrot, non examinée
+  function drawBadges(ctx, state) {
+    const z = Math.max(0.6, Math.min(1.4, camera.zoom / (camera.fitZoom * 2.5)));
+    for (const v of state.victims) {
+      if (v.evac?.state === 'pma') continue;
+      const p = people.get(v.id);
+      const top = p?.ready && !p.hit.isEmpty() ? p.hit.max.y - p.group.position.y + 0.15 : 0.6;
+      const [x, y] = camera.worldToScreen(v.x, v.y, floorAt(v.x, v.y) + top);
+      let bx = x - 10 * z;
+      ctx.save();
+      if (v.seenAt == null && !v.assignedTriage) {
+        ctx.fillStyle = 'rgba(20,24,32,0.75)'; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y, 9 * z, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(12 * z)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', x, y + 0.5);
+      }
+      if (v.careLog?.length) {
+        const r = 8 * z;
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, y - 16 * z, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c62828';
+        ctx.fillRect(bx - r * 0.6, y - 16 * z - r * 0.18, r * 1.2, r * 0.36);
+        ctx.fillRect(bx - r * 0.18, y - 16 * z - r * 0.6, r * 0.36, r * 1.2);
+        bx += 20 * z;
+      }
+      if (v.garroted) {
+        ctx.fillStyle = '#121212'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+        ctx.fillRect(bx - 9 * z, y - 20 * z, 18 * z, 8 * z); ctx.strokeRect(bx - 9 * z, y - 20 * z, 18 * z, 8 * z);
+        ctx.fillStyle = '#d32f2f'; ctx.fillRect(bx - 4 * z, y - 18 * z, 8 * z, 4 * z);
+      }
+      ctx.restore();
+    }
+  }
+
+  return { render, drawBadges, resize, canvas, floorAt, scene };
+}
