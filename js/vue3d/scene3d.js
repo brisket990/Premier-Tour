@@ -1,11 +1,12 @@
 // ============================================================
-//  Vue 3D (Three.js) : salle en relief + personnages Blender
+//  Vue 3D (Three.js) : décor modélisé (ou relief du plan) + personnages Blender
 // ============================================================
 //  La simulation ne change pas : cette vue lit state.victims et
 //  l'équipe à chaque image et les montre en 3D. Le canvas 2D reste
 //  au-dessus (transparent) pour les bulles, badges et infobulles.
 //
-//  Fichiers d'un scénario 3D (outils/relief.py) :
+//  Décor : scenario.vue3d.modele (glTF, ex. outils/blender/bataclan.py)
+//  ou, à défaut, relief extrudé depuis le plan (outils/relief.py) :
 //   relief.png    hauteur des murs, sièges, scène… (1 niveau = 1 cm)
 //   lumieres.json sorties de secours, projecteurs, sols surélevés
 //  Personnages : modeles/persos/*.glb (outils/blender/personnages.py)
@@ -46,7 +47,8 @@ function inPoly(x, y, poly) {
 export async function has3D(scenario) {
   try {
     if (!document.createElement('canvas').getContext('webgl2')) return false;
-    const r = await fetch(scenario.base + 'relief.png', { method: 'HEAD' });
+    const url = scenario.vue3d ? (scenario.vue3d.dossier ?? scenario.base) + scenario.vue3d.modele : scenario.base + 'relief.png';
+    const r = await fetch(url, { method: 'HEAD' });
     return r.ok;
   } catch { return false; }
 }
@@ -156,11 +158,13 @@ function clipFor(v) {
 
 export async function createScene3D({ scenario, plan, planImage, camera, mobile = false, team = null }) {
   const k = camera.k;
-  const [relief, lum] = await Promise.all([
-    loadRelief(scenario.base + 'relief.png'),
-    fetch(scenario.base + 'lumieres.json').then((r) => r.json()).catch(() => ({ cell: 3, lumieres: [], sols: [] })),
+  const V = scenario.vue3d ?? null;          // décor modélisé (Blender) ; sinon relief extrudé depuis le plan
+  const [relief, lum, lieu] = await Promise.all([
+    V ? null : loadRelief(scenario.base + 'relief.png'),
+    fetch(scenario.base + (V?.lumieres ?? 'lumieres.json')).then((r) => r.json()).catch(() => ({ cell: 3, lumieres: [], sols: [] })),
+    V ? new GLTFLoader().loadAsync((V.dossier ?? scenario.base) + V.modele) : null,
   ]);
-  const cell = lum.cell ?? Math.round(plan.w / relief.w);
+  const cell = relief ? (lum.cell ?? Math.round(plan.w / relief.w)) : 1;
 
   // --- rendu WebGL, sous le canvas 2D ---
   const canvas = document.createElement('canvas');
@@ -179,46 +183,70 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   scene.background = new THREE.Color(0x05060a);
   scene.fog = new THREE.FogExp2(0x05060a, 0.006);
 
-  // --- sol : le plan de salle ---
-  const planTex = new THREE.Texture(planImage);
-  planTex.colorSpace = THREE.SRGBColorSpace;
-  planTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  planTex.needsUpdate = true;
   const W = plan.w * k, H = plan.h * k;
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(W, H),
-    // le plan garde sa propre luminosité (émissif) : on n'a pas à sur-éclairer la salle,
-    // ce qui brûlerait les personnages
-    new THREE.MeshStandardMaterial({ map: planTex, emissiveMap: planTex, emissive: 0xffffff, emissiveIntensity: mobile ? 0.75 : 0.5, roughness: 0.78, metalness: 0.05 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(W / 2, 0, H / 2);
-  floor.receiveShadow = true;
-  scene.add(floor);
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(W * 8, H * 8), new THREE.MeshStandardMaterial({ color: 0x07080b, roughness: 1 }));
   outside.rotation.x = -Math.PI / 2;
-  outside.position.set(W / 2, -0.02, H / 2);
+  outside.position.set(W / 2, -0.03, H / 2);
   outside.receiveShadow = true;
   scene.add(outside);
 
-  // --- murs, sièges, scène, comptoir ---
-  const venue = new THREE.Mesh(
-    buildVenue(relief, cell, k, plan),
-    new THREE.MeshStandardMaterial({ map: planTex, emissiveMap: planTex, emissive: 0xffffff, emissiveIntensity: mobile ? 0.45 : 0.28, vertexColors: true, roughness: 0.85, metalness: 0.02 }),
-  );
-  venue.castShadow = true;
-  venue.receiveShadow = true;
-  scene.add(venue);
+  if (lieu) {
+    // --- décor modélisé : matériaux et textures du fichier glTF ---
+    const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    lieu.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      for (const m of [o.material].flat()) {
+        if (m.map) m.map.anisotropy = aniso;
+        if (m.emissive?.getHex() && m.emissiveIntensity >= 1) m.toneMapped = false;   // enseignes, BAES, gyrophares : éclat franc
+      }
+    });
+    scene.add(lieu.scene);
+  } else {
+    // --- sol : le plan de salle, murs extrudés depuis relief.png ---
+    const planTex = new THREE.Texture(planImage);
+    planTex.colorSpace = THREE.SRGBColorSpace;
+    planTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    planTex.needsUpdate = true;
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(W, H),
+      // le plan garde sa propre luminosité (émissif) : on n'a pas à sur-éclairer la salle,
+      // ce qui brûlerait les personnages
+      new THREE.MeshStandardMaterial({ map: planTex, emissiveMap: planTex, emissive: 0xffffff, emissiveIntensity: mobile ? 0.75 : 0.5, roughness: 0.78, metalness: 0.05 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(W / 2, 0, H / 2);
+    floor.receiveShadow = true;
+    scene.add(floor);
+    const venue = new THREE.Mesh(
+      buildVenue(relief, cell, k, plan),
+      new THREE.MeshStandardMaterial({ map: planTex, emissiveMap: planTex, emissive: 0xffffff, emissiveIntensity: mobile ? 0.45 : 0.28, vertexColors: true, roughness: 0.85, metalness: 0.02 }),
+    );
+    venue.castShadow = true;
+    venue.receiveShadow = true;
+    scene.add(venue);
+  }
 
-  // hauteur du sol (scène surélevée…) sous un point du plan
+  // hauteur du sol sous un point du plan : la plus haute surface qui le couvre
+  // (scène, praticable, gradins, galeries ; escaliers en pente)
   const sols = lum.sols ?? [];
   const floorAt = (px, py) => {
-    for (const s of sols) if (inPoly(px, py, s.poly)) return s.h;
-    return 0;
+    let h = 0;
+    for (const s of sols) {
+      if (!inPoly(px, py, s.poly)) continue;
+      let v = s.h ?? 0;
+      if (s.rampe) {
+        const r = s.rampe, t = Math.min(1, Math.max(0, (px - r.de[0]) / (r.a[0] - r.de[0])));
+        v = r.de[1] + (r.a[1] - r.de[1]) * t;
+      }
+      if (v > h) h = v;
+    }
+    return h;
   };
 
   // --- lumières ---
-  const hemi = new THREE.HemisphereLight(0x9aa8d0, 0x2a2228, mobile ? 1.5 : 0.9);
+  const hemi = new THREE.HemisphereLight(0x9aa8d0, 0x2a2228, lieu ? (mobile ? 1.3 : 0.75) : (mobile ? 1.5 : 0.9));
   scene.add(hemi);
   const moon = new THREE.DirectionalLight(0xa8b8ff, mobile ? 0.8 : 0.5);
   moon.position.set(W * 0.3, 40, H * 1.2);
@@ -226,10 +254,20 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   scene.add(moon, moon.target);
 
   const glowMat = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+  const gyros = [];                                         // gyrophares : clignotent dans render()
+  // nombre de lumières limité (chaque lampe coûte sur chaque pixel)
+  const budget = { exit: mobile ? 0 : 4, scene: mobile ? 2 : 6, bar: mobile ? 1 : 3, hall: mobile ? 1 : 3, chaud: mobile ? 0 : 3,
+    applique: mobile ? 0 : 4, rue: mobile ? 1 : 2, gyro: mobile ? 2 : 4, enseigne: 1, pma: 1, regie: 0 };
+  const used = {};
+  const take = (t) => (used[t] = (used[t] ?? 0) + 1) <= (budget[t] ?? 0);
+  const POINT = {            // couleur, intensité, portée
+    exit: [0x30ff70, 2.5, 4], bar: [0xffa050, 10, 8], hall: [0xfff0dd, 8, 10], chaud: [0xffc080, 4, 5],
+    applique: [0xffb070, 5, 7], rue: [0xffb060, 40, 20], enseigne: [0xff2010, 12, 9], pma: [0xffffff, 10, 9], regie: [0x5080ff, 3, 4],
+  };
   for (const l of lum.lumieres ?? []) {
     const x = l.x * k, z = l.y * k;
-    if (l.type === 'exit') {
-      // pavé lumineux « SORTIE » + halo rouge
+    if (!lieu && l.type === 'exit') {
+      // ancien décor : pavé lumineux + halo rouge
       const sign = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.42), glowMat(new THREE.Color(3, 0.25, 0.18)));
       sign.position.set(x, 1.75, z);
       scene.add(sign);
@@ -239,11 +277,32 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
         scene.add(p);
       }
     } else if (l.type === 'scene') {
+      if (!take('scene')) continue;
       const colors = [0xff3d9a, 0x5a6bff, 0xffb347];
-      const sp = new THREE.SpotLight(colors[Math.floor(hash(l.x) * 3)], 45, 22, 0.42, 0.7, 1.4);
-      sp.position.set(x, 7.5, z + 3);
-      sp.target.position.set(x + (hash(l.y) - 0.5) * 3, floorAt(l.x, l.y), z + 4);
-      scene.add(sp, sp.target);
+      const c = colors[(used.scene - 1) % 3];
+      if (lieu && l.cible) {
+        const sp = new THREE.SpotLight(c, 60, 14, 0.5, 0.6, 1.4);
+        sp.position.set(x, l.h ?? 5.4, z);
+        sp.target.position.set(l.cible[0] * k, floorAt(l.cible[0], l.cible[1]), l.cible[1] * k);
+        scene.add(sp, sp.target);
+      } else {
+        const sp = new THREE.SpotLight(c, 45, 22, 0.42, 0.7, 1.4);
+        sp.position.set(x, 7.5, z + 3);
+        sp.target.position.set(x + (hash(l.y) - 0.5) * 3, floorAt(l.x, l.y), z + 4);
+        scene.add(sp, sp.target);
+      }
+    } else if (l.type === 'gyro') {
+      if (!take('gyro')) continue;
+      const p = new THREE.PointLight(0x2a5cff, 0, 14, 1.6);
+      p.position.set(x, (l.h ?? 2) + 0.3, z);
+      scene.add(p);
+      gyros.push({ p, phase: hash(l.x + ':' + l.y) * 6.28 });
+    } else if (POINT[l.type] && lieu) {
+      if (!take(l.type)) continue;
+      const [c, i, d] = POINT[l.type];
+      const p = new THREE.PointLight(c, i * (l.i ?? 1), d, 1.6);
+      p.position.set(x, l.h ?? (l.type === 'rue' ? 5.5 : 2.6), z);
+      scene.add(p);
     }
   }
 
@@ -581,6 +640,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     if (keys.has('q')) camera.rotate(-dt * 1.4);
     if (keys.has('e')) camera.rotate(dt * 1.4);
     camera.sync();
+    for (const g of gyros) g.p.intensity = Math.max(0, Math.sin(now * 9 + g.phase)) ** 4 * 30;
     updateVictims(state, dt, now);
     updateCrew(dt, now, examined);
     updateWalkers(walkers, dt);

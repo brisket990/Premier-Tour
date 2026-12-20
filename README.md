@@ -80,7 +80,8 @@ Les fiches et le tri attendu sont **chiffrés (AES-256)** : le jeu est public, m
 - **Vue 3D** (Bataclan) : salle en relief et personnages animés, rendus avec [Three.js](https://threejs.org) (inclus dans `js/vendor/three/`). Lampe torche qui suit le curseur, ombres, sorties de secours lumineuses. `?3d=0` dans l'adresse revient au plan 2D ; les scénarios sans relief restent en 2D.
   - Commandes en plus : **Q / E** ou **clic droit glissé** pour tourner la vue ; la caméra plonge quand on zoome.
   - Personnages : générés dans Blender avec MPFB (MakeHuman, ressources CC0) par `outils/blender/personnages.py` → `modeles/persos/*.glb` (poses : assis, allongé, PLS, jambes surélevées, inconscient, appel à l'aide, marche ; équipes SMUR, pompiers, secouristes).
-  - Décor : `outils/relief.py <scénario>` lit le plan et produit `relief.png` (hauteurs) et `lumieres.json`, corrigés à la main dans `relief-zones.json`.
+  - Décor du Bataclan : modélisé d'après la disposition réelle de la salle (≈ 23 × 25 m, balcon en U, bar et escalier à gauche, issues de secours sur le passage Saint-Pierre-Amelot, entrée boulevard Voltaire) par `outils/blender/bataclan.py`, qui produit aussi le plan vu de dessus (`plan.jpg`), les sols surélevés et lumières (`lumieres.json`) et recale les zones du scénario.
+  - Autres scénarios : `outils/relief.py <scénario>` extrude le plan dessiné (`relief.png`, `lumieres.json`, corrections dans `relief-zones.json`).
 - **Sons** : ambiance de salle, alarme, sirènes, radio et voix de victimes enregistrées (`sons/bruitages/`, `sons/voix/victimes/`, musique `sons/musique/`), avec repli sur la synthèse si un fichier manque.
 
 <p align="center"><img src="docs/apercu-3d/2-fosse.jpg" width="49%" alt="Vue 3D : la fosse"> <img src="docs/apercu-3d/3-equipe-smur.jpg" width="49%" alt="Vue 3D : l'équipe SMUR auprès d'une victime"></p>
