@@ -23,6 +23,7 @@ Produit :
  scenarios/bataclan/plan.jpg         vue de dessus rendue (mode 2D, cartes)
  scenarios/bataclan/lumieres.json    lumières, sols surélevés (scène, balcon, escaliers)
  scenarios/bataclan/scenario.json    zones, départ de l'équipe, PMA, échelle (mis à jour)
+ scenarios/bataclan/nav.json         grille de marche multi-niveaux (chemins des personnages)
 """
 
 import bpy  # noqa: F401  (doit précéder les autres modules Blender)
@@ -56,8 +57,8 @@ SCENE = dict(x0=11.0, x1=19.5, y0=7.0, y1=30.0, h=1.1, ouv=(11.5, 25.5))
 FOND = dict(x0=40.0, x1=45.0)   # balcon du fond (gradins montant vers l'est)
 GALERIES = dict(x0=25.0, x1=40.0)
 FOYER = dict(x0=44.4, x1=51.6, y0=10.6, y1=26.4)
-ESC_S = dict(x0=45.0, x1=51.6, y0=27.0, y1=30.0)     # escalier « de gauche » vers le balcon
-ESC_N = dict(x0=45.0, x1=51.6, y0=7.0, y1=10.0)
+ESC_S = dict(x0=45.0, x1=51.6, y0=27.0, y1=30.0, pied=50.0)   # escalier « de gauche » vers le balcon
+ESC_N = dict(x0=45.0, x1=51.6, y0=7.0, y1=10.0, pied=50.0)    # (palier entre pied et x1, face à la porte du hall)
 FACADE_X = 52.0
 PASSAGE = dict(y0=31.0, y1=35.0)
 BAR = dict(x0=30.5, x1=39.0, y=26.6)
@@ -300,6 +301,7 @@ def construire():
         mur=material('mur_salle', tex=T['mur'], rough=0.9),
         mur_clair=material('mur_hall', tex=T['mur_clair'], rough=0.85),
         noir=material('noir_mat', (0.03, 0.03, 0.035), rough=0.9),
+        noir_sol=material('noir_sol', (0.035, 0.035, 0.04), rough=0.85),       # praticables, marches : on y marche
         balcon=material('balcon_face', (0.06, 0.05, 0.05), rough=0.6),
         dore=material('dorure', (0.75, 0.55, 0.22), rough=0.35, metal=0.8),
         moquette=material('moquette', tex=T['moquette'], rough=1.0),
@@ -344,6 +346,8 @@ def construire():
     box(M['trottoir'], FACADE_X, 0, 56.5, H_M, 0.0, 0.14, uv=4)                        # trottoir
     box(M['bitume'], 56.5, 0, W_M, H_M, -0.02, 0.0, uv=6, sides=False)                # boulevard Voltaire
     for yy in np.arange(1, H_M, 4.5):                                                  # marquage
+        if yy + 2.5 > 25.0 and yy < 30.0:
+            continue                                                                    # pas sous la tente du PMA
         box(M['blanc'], 60.2, yy, 60.35, yy + 2.5, 0, 0.005, sides=False)
     for i, ty in enumerate([3.5, 12.5, 24.0, 33.0]):                                   # platanes
         cylinder(M['tronc'], 55.3, ty, 0.22, 0, 3.2)
@@ -399,8 +403,6 @@ def construire():
     # cloison salle / hall (porte le balcon du fond) : trois doubles portes
     wall(M['mur'], S['x1'], 6.5, S['x1'], 30.5, BALCON, 0.4,
          openings=[(11.6, 13.6, 2.4), (17.6, 19.6, 2.4), (23.4, 25.4, 2.4)])
-    # parapet au-dessus des portes, côté hall (le balcon du fond domine le hall)
-    wall(M['mur_clair'], S['x1'] + 0.2, 10.4, S['x1'] + 0.2, 26.6, BALCON + 1.0, 0.1)
 
     # ---- scène
     P = SCENE
@@ -417,7 +419,7 @@ def construire():
     box(M['noir'], P['x0'] + 0.6, o0, P['x0'] + 0.8, o1, P['h'], MUR_EXT)             # pendrillon de fond
     # praticable batterie, amplis, retours, micros
     h = P['h']
-    box(M['noir'], 13.0, 16.4, 15.6, 20.6, h, h + 0.45)
+    box(M['noir_sol'], 13.0, 16.4, 15.6, 20.6, h, h + 0.45)
     sols.append({'nom': 'praticable', 'poly': rect(13.0, 16.4, 15.6, 20.6), 'h': h + 0.45})
     for yy in (16.9, 19.3):
         cylinder(M['zinc'], 14.3, yy, 0.28, h + 0.45, h + 0.9)                              # fûts
@@ -440,10 +442,10 @@ def construire():
         box(M['alu'], 12.85, a, 17.65, b, 5.5, 5.8)
     for k, yy in enumerate(np.linspace(o0 + 0.5, o1 - 0.5, 6)):
         lum.append({'type': 'scene', 'x': 17.5, 'y': float(yy), 'h': 5.4, 'cible': [15.0 + (k % 2), float(yy)]})
-    # escaliers latéraux de scène
-    for (a, b) in [(o0 - 1.6, o0 - 0.4)]:
+    # marches d'accès à la scène, dans le couloir photo (entre les retours)
+    for (a, b) in [(13.9, 15.1), (21.9, 23.1)]:
         for st in range(4):
-            box(M['noir'], P['x1'] + 0.0 + st * 0.3, a, P['x1'] + 0.3 + st * 0.3, b, 0, P['h'] - st * 0.27)
+            box(M['noir_sol'], P['x1'] + st * 0.3, a, P['x1'] + 0.3 + st * 0.3, b, 0, P['h'] - (st + 1) * P['h'] / 5)
     # crash barrier devant la scène
     bx = P['x1'] + 2.2
     box(M['metal'], bx, o0 + 0.5, bx + 0.08, o1 - 0.5, 0, 1.15)
@@ -459,7 +461,7 @@ def construire():
     for yy in (8.0, 14.0, 20.0):                                                         # loges : table, miroir, canapé
         box(M['bois'], 4.6, yy, 5.2, yy + 3.0, 0, 0.8)
         box(M['blanc'], 4.55, yy + 0.3, 4.6, yy + 2.7, 1.0, 1.9)
-        box(M['siege'], 6.8, yy + 0.5, 7.7, yy + 2.6, 0, 0.5)
+        box(M['siege'], 6.8, yy + 3.0, 7.7, yy + 4.6, 0, 0.5)                             # (pas devant la porte)
         lum.append({'type': 'chaud', 'x': 6.0, 'y': yy + 1.5, 'h': 2.6, 'i': 0.6})
     for k in range(5):                                                                    # flight-cases
         box(M['hp'], 9.0, 8.0 + k * 1.3, 10.6, 8.0 + k * 1.3 + 1.0, 0, 0.9)
@@ -478,9 +480,10 @@ def construire():
             if 17.2 < yy < 19.8:
                 continue                                                                    # allée centrale
             seat(M, x0 + pas * 0.62, yy, z + 0.42)
-    box(M['balcon'], F['x0'] - 0.15, S['y0'], F['x0'], S['y1'], BALCON - 0.5, BALCON + 1.0)   # garde-corps
-    box(M['dore'], F['x0'] - 0.2, S['y0'], F['x0'] - 0.1, S['y1'], BALCON + 0.92, BALCON + 1.02)
-    box(M['dore'], F['x0'] - 0.2, S['y0'], F['x0'] - 0.1, S['y1'], BALCON - 0.1, BALCON - 0.02)
+    ga, gb = S['y0'] + GAL_D, S['y1'] - GAL_D           # garde-corps entre les galeries (on passe des galeries au fond)
+    box(M['balcon'], F['x0'] - 0.15, ga, F['x0'], gb, BALCON - 0.5, BALCON + 1.0)
+    box(M['dore'], F['x0'] - 0.2, ga, F['x0'] - 0.1, gb, BALCON + 0.92, BALCON + 1.02)
+    box(M['dore'], F['x0'] - 0.2, ga, F['x0'] - 0.1, gb, BALCON - 0.1, BALCON - 0.02)
 
     # ---- galeries latérales (un rang, au-dessus des bas-côtés)
     G = GALERIES
@@ -497,7 +500,7 @@ def construire():
             lum.append({'type': 'applique', 'x': float(xx), 'y': (a + 0.3) if a < 15 else (b - 0.3), 'h': BALCON + 1.8})
 
     # ---- régie (au fond de la fosse, au centre)
-    box(M['noir'], 35.6, 16.4, 38.6, 20.6, 0, 0.3)
+    box(M['noir_sol'], 35.6, 16.4, 38.6, 20.6, 0, 0.3)
     sols.append({'nom': 'régie', 'poly': rect(35.6, 16.4, 38.6, 20.6), 'h': 0.3})
     for (a, b, c, d) in [(35.6, 16.4, 38.6, 16.5), (35.6, 20.5, 38.6, 20.6), (35.6, 16.4, 35.7, 20.6)]:
         box(M['noir'], a, b, c, d, 0.3, 1.25)
@@ -541,21 +544,26 @@ def construire():
     top = BALCON + (n_g - 1) * 0.42 + 0.42
     for E, nom in [(ESC_S, 'escalier gauche'), (ESC_N, 'escalier droit')]:
         n = 23
-        run = (E['x1'] - E['x0']) / n
+        run = (E['pied'] - E['x0']) / n
         for i in range(n):
             z = (i + 1) * top / n
-            box(M['moquette'], E['x1'] - (i + 1) * run, E['y0'], E['x1'] - i * run, E['y1'], 0, z, uv=2)
-        box(M['metal'], E['x0'], E['y0'] - 0.05 if E is ESC_S else E['y1'], E['x1'], (E['y0']) if E is ESC_S else E['y1'] + 0.05, 0, top + 1.0)
-        sols.append({'nom': nom, 'poly': rect(E['x0'], E['y0'], E['x1'], E['y1']), 'rampe': {'axe': 'x', 'de': [E['x1'], 0.0], 'a': [E['x0'], top]}})
+            box(M['moquette'], E['pied'] - (i + 1) * run, E['y0'], E['pied'] - i * run, E['y1'], 0, z, uv=2)
+        # rampe côté hall (le palier, au pied, reste ouvert sur la porte)
+        box(M['metal'], E['x0'], E['y0'] - 0.05 if E is ESC_S else E['y1'], E['pied'], (E['y0']) if E is ESC_S else E['y1'] + 0.05, 0, top + 1.0)
+        sols.append({'nom': nom, 'poly': rect(E['x0'], E['y0'], E['pied'], E['y1']), 'rampe': {'axe': 'x', 'de': [E['pied'], 0.0], 'a': [E['x0'], top]}})
 
     # ---- dehors : véhicules de secours sur le boulevard
     vehicule(M, 59.0, 9.0, 'vsav', lum)
     vehicule(M, 59.0, 15.5, 'smur', lum)
-    vehicule(M, 62.2, 22.0, 'vsav', lum)
+    vehicule(M, 62.2, 16.5, 'vsav', lum)
     vehicule(M, 59.0, 30.6, 'police', lum)
     # tente du PMA
-    box(M['blanc'], 58.0, 25.2, 63.0, 29.8, 0, 2.4, uv=2)
-    box(M['facade_rouge'], 58.0, 25.2, 63.0, 29.8, 2.4, 2.5)
+    tx0, ty0, tx1, ty1 = 58.0, 25.2, 63.0, 29.8
+    for (a, b, c, d, op) in [(tx0, ty0, tx1, ty0, ()), (tx0, ty1, tx1, ty1, ()), (tx1, ty0, tx1, ty1, ()),
+                             (tx0, ty0, tx0, ty1, [(26.3, 28.7, 2.2)])]:          # entrée côté trottoir
+        wall(M['blanc'], a, b, c, d, 2.4, 0.08, openings=op)
+    box(M['blanc'], tx0, ty0, tx1, ty1, 2.32, 2.4, uv=2, bottom=True)
+    box(M['facade_rouge'], tx0, ty0, tx1, ty1, 2.4, 2.5)
     lum.append({'type': 'pma', 'x': 60.5, 'y': 27.5, 'h': 3.0})
 
     build_quads()
@@ -599,6 +607,115 @@ def vehicule(M, x, y, kind, lum):
         for wx in (x - 1.08, x + 0.93):
             box(M['hp'], wx, wy - 0.38, wx + 0.15, wy + 0.38, 0, 0.75)
     lum.append({'type': 'gyro', 'x': x, 'y': y + L * 0.72 - 0.15, 'h': 3.0 if kind == 'vsav' else 1.9})
+
+
+# ---------------------------------------------------------------- navigation
+#  Grille de marche à plusieurs niveaux (rez-de-chaussée, balcon, marches) :
+#  chaque case de 25 cm porte la hauteur de chacun de ses sols praticables.
+#  Un sol est praticable s'il est fait d'un matériau de sol, sans obstacle
+#  au-dessus (1,9 m) ni à moins de NAV_R à l'horizontale (murs, garde-corps,
+#  véhicules, comptoir…). Deux cases voisines se rejoignent si la marche
+#  entre elles fait au plus NAV_PAS. Le jeu en tire ses chemins (js/nav.js).
+NAV_CASE = 0.25
+NAV_R = 0.28
+NAV_PAS = 0.46
+SOLS_MAT = {'parquet', 'plancher_scene', 'moquette', 'carrelage', 'beton', 'paves', 'bitume', 'trottoir', 'noir_sol'}
+NAV_TRAVERSABLE = {'siege_velours'}      # on se faufile entre les rangées de fauteuils
+
+
+def generer_nav(depart):
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    import base64
+    from collections import deque
+    bpy.context.view_layer.update()
+    verts, polys, mats = [], [], []
+    for ob in bpy.context.scene.objects:
+        if ob.type != 'MESH':
+            continue
+        me, mw = ob.data, ob.matrix_world
+        base = len(verts)
+        verts.extend(mw @ v.co for v in me.vertices)
+        for p in me.polygons:
+            polys.append([base + i for i in p.vertices])
+            mats.append(me.materials[p.material_index].name if len(me.materials) else '')
+    bvh = BVHTree.FromPolygons(verts, polys)
+    cols, rows = int(round(W_M / NAV_CASE)), int(round(H_M / NAV_CASE))
+    down = Vector((0, 0, -1))
+    dirs = [Vector((math.cos(a), math.sin(a), 0)) for a in np.arange(0, 2 * math.pi, math.pi / 4)]
+
+    def libre(x, y, z):
+        for hh in (0.55, 1.0, 1.6):
+            o = Vector((x, -y, z + hh))
+            for d in dirs:
+                loc, n, i, dist = bvh.ray_cast(o, d, NAV_R)
+                if loc is not None and mats[i] not in NAV_TRAVERSABLE:
+                    return False
+        return True
+
+    niv = [[] for _ in range(cols * rows)]
+    dessus = np.full(rows * cols, -32768, dtype='<i2')     # sol le plus haut de chaque case (vu du dessus)
+    for r in range(rows):
+        y = (r + 0.5) * NAV_CASE
+        for c in range(cols):
+            x = (c + 0.5) * NAV_CASE
+            hits, o = [], Vector((x, -y, 15.0))
+            while True:
+                loc, n, i, dist = bvh.ray_cast(o, down, 40.0)
+                if loc is None:
+                    break
+                hits.append((loc.z, n.z, mats[i]))
+                o = Vector((x, -y, loc.z - 1e-3))
+            gardes = []
+            for (z, nz, m) in hits:
+                if nz < 0.7 or m not in SOLS_MAT:
+                    continue
+                if dessus[r * cols + c] == -32768:
+                    dessus[r * cols + c] = int(round(z * 100))
+                if any(0 <= g - z < 0.3 for g in gardes):
+                    continue                    # même sol (parquet posé sur la dalle…)
+                gardes.append(z)
+                if any(z + 0.12 < zz < z + 1.9 for (zz, _, _) in hits):
+                    continue                    # obstacle au-dessus, ou intérieur d'un volume
+                if libre(x, y, z):
+                    niv[r * cols + c].append(z)
+    # on ne garde que ce qui communique avec le point de départ de l'équipe
+    def voisins(ci, z):
+        r, c = divmod(ci, cols)
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                if not (dr or dc):
+                    continue
+                rr, cc = r + dr, c + dc
+                if not (0 <= rr < rows and 0 <= cc < cols):
+                    continue
+                for z2 in niv[rr * cols + cc]:
+                    if abs(z2 - z) <= NAV_PAS:
+                        yield rr * cols + cc, z2
+    c0 = int(depart[1] / NAV_CASE) * cols + int(depart[0] / NAV_CASE)
+    vu = set((c0, z) for z in niv[c0][:1])
+    file = deque(vu)
+    while file:
+        ci, z = file.popleft()
+        for nb in voisins(ci, z):
+            if nb not in vu:
+                vu.add(nb)
+                file.append(nb)
+    L = 0
+    for ci in range(cols * rows):
+        niv[ci] = sorted(z for z in niv[ci] if (ci, z) in vu)
+        L = max(L, len(niv[ci]))
+    arr = np.full((L, rows * cols), -32768, dtype='<i2')
+    for ci, zs in enumerate(niv):
+        for li, z in enumerate(zs):
+            arr[li, ci] = int(round(z * 100))
+    out = {'_comment': "Généré par outils/blender/bataclan.py : niveaux praticables par case (cm, -32768 = rien), du plus bas au plus haut.",
+           'case': NAV_CASE, 'cols': cols, 'rows': rows, 'pxParMetre': PXM, 'pas': NAV_PAS, 'niveaux': L,
+           'h': base64.b64encode(arr.tobytes()).decode(), 'dessus': base64.b64encode(dessus.tobytes()).decode()}
+    json.dump(out, open(os.path.join(SC, 'nav.json'), 'w'))
+    n = sum(len(z) for z in niv)
+    print(f'Navigation : {cols}×{rows} cases, {L} niveaux, {n} cases praticables ({len(vu)} reliées)')
+    return niv, cols, rows
 
 
 # ---------------------------------------------------------------- export et plan
@@ -754,6 +871,7 @@ def ecrire_scenario(sols, lum):
     sc['evacuation']['pma'] = [round(60.5 / W_M, 4), round(27.5 / H_M, 4)]     # tente du PMA sur le boulevard
     sc['evacuation']['pmaClearMeters'] = 4
     sc['vue3d'] = {'modele': 'bataclan.glb', 'dossier': 'modeles/lieux/', 'lumieres': 'lumieres.json'}
+    sc['nav'] = 'nav.json'
     json.dump(sc, open(p, 'w'), ensure_ascii=False, indent=1)
     print('Scénario mis à jour :', p)
 
@@ -762,5 +880,6 @@ if __name__ == '__main__':
     sols, lum = construire()
     exporter()
     ecrire_scenario(sols, lum)
+    generer_nav((54.2, 18.6))
     if '--sans-plan' not in sys.argv:
         rendre_plan(lum)

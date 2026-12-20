@@ -8,7 +8,8 @@
 //  Elle évite votre périmètre et les victimes déjà prises en charge.
 //  Réglages : scenario.json → "pompiers": { … }  ("enabled": false pour la retirer).
 
-import { equipesOn, drawPerson, walkPose, LIE, tag, ring } from './equipes.js';
+import { equipesOn, drawPerson, walkPose, LIE, tag, ring, atHeight } from './equipes.js';
+import { routeTo, advance, victimZ } from './nav.js';
 import { applyCare, expectedTriage } from './evolution.js';
 import { logEvent } from './state.js';
 import { createOrderPicker } from './orders.js';
@@ -54,7 +55,8 @@ export function createPompiers(state, scenario, plan, { playerTeam, onSignal, on
   for (let i = 0; i < C.teams; i++) {
     const [x, y] = startPoint(i);
     const id = C.teams > 1 ? `${C.label} ${i + 1}` : C.label;
-    const tm = { id, x, y, target: null, busyUntil: 0, busyFrom: 0, task: 'bilans', sector: '', seen: 0, cares: 0, signals: 0, bag: { ...C.bag } };
+    const tm = { id, x, y, target: null, busyUntil: 0, busyFrom: 0, task: 'bilans', sector: '', seen: 0, cares: 0, signals: 0, bag: { ...C.bag }, skip: new Set() };
+    if (state.nav) Object.assign(tm, state.nav.snap(x, y));     // posée sur un sol praticable
     teams.push(tm);
     tm.setSector = (z) => {
       tm.sector = z;
@@ -127,6 +129,7 @@ export function createPompiers(state, scenario, plan, { playerTeam, onSignal, on
       if (['pma', 'walking', 'pickup', 'loading', 'transport'].includes(v.evac?.state)) continue;
       if (tm.sector && v.zone !== tm.sector) continue;
       if (playerTeam?.inReach(v)) continue;
+      if (tm.skip.has(v)) continue;                  // inaccessible depuis ici
       const d = Math.hypot(v.x - tm.x, v.y - tm.y);
       if (d < bestD) { bestD = d; best = v; }
     }
@@ -208,10 +211,17 @@ export function createPompiers(state, scenario, plan, { playerTeam, onSignal, on
       }
       const v = tm.target;
       if (!v) continue;
-      const d = Math.hypot(v.x - tm.x, v.y - tm.y);
-      const step = speed * (dtMs / 1000);
-      if (d <= Math.max(step, v.w)) { tm.target = null; work(tm, v); }
-      else { tm.x += ((v.x - tm.x) / d) * step; tm.y += ((v.y - tm.y) / d) * step; }
+      // trajet (contourne les obstacles), refait si la victime a bougé
+      if (tm.routeFor !== v || Math.hypot(v.x - tm.rvx, v.y - tm.rvy) > 1.5 * pxPerM) {
+        tm.route = routeTo(state.nav, tm, { x: v.x, y: v.y, z: victimZ(state.nav, v), dz: 1.2, r: v.w });
+        tm.s = 0; tm.routeFor = v; tm.rvx = v.x; tm.rvy = v.y;
+      }
+      if (advance(tm, speed * (dtMs / 1000))) {
+        const ok = tm.route.ok;
+        tm.target = null; tm.route = null; tm.routeFor = null;
+        if (ok) work(tm, v);
+        else tm.skip.add(v);
+      }
     }
     for (const tm of teams) {
       if (!tm.el) continue;
@@ -224,7 +234,7 @@ export function createPompiers(state, scenario, plan, { playerTeam, onSignal, on
     // drapeaux « ! » sur les UA signalées et pas encore triées par le SMUR
     for (const v of state.victims) {
       if (!v.spFlag || v.assignedTriage || v.status === 'DEAD' || v.evac?.state === 'pma') continue;
-      const [x, y] = camera.worldToScreen(v.x + v.w * 0.42, v.y - v.h * 0.5);
+      const [x, y] = camera.worldToScreen(v.x + v.w * 0.42, v.y - v.h * 0.5, victimZ(state.nav, v) ?? 0);
       ctx.save();
       ctx.fillStyle = '#d32f2f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.lineTo(x + 10, y + 7); ctx.lineTo(x - 10, y + 7); ctx.closePath();
@@ -234,9 +244,10 @@ export function createPompiers(state, scenario, plan, { playerTeam, onSignal, on
       ctx.restore();
     }
     for (const tm of teams) {
-      const [x, y] = camera.worldToScreen(tm.x, tm.y);
+      const [x, y] = camera.worldToScreen(tm.x, tm.y, tm.z ?? 0);
       if (equipesOn('pompier')) {
         const v = now() < tm.busyUntil ? tm.workV : null;
+        atHeight(v ? victimZ(state.nav, v) : tm.z, () => {
         if (v) {                                       // bilan : un à genoux, l'autre debout à la radio
           drawPerson(ctx, camera, 'pompier', 'genou_d', v.x - LIE - 8, v.y + 6);
           drawPerson(ctx, camera, 'pompier', 'radio', v.x + LIE + 14, v.y - 6, { flip: true });
@@ -248,6 +259,7 @@ export function createPompiers(state, scenario, plan, { playerTeam, onSignal, on
           drawPerson(ctx, camera, 'pompier', p, tm.x + (side ? 0 : 18), tm.y);
         }
         tag(ctx, camera, C.vehicle, v ? v.x : tm.x, (v ? v.y : tm.y) - 82, '#c62828');
+        });
         continue;
       }
       ctx.save();

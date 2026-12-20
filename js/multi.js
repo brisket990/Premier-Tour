@@ -124,7 +124,7 @@ function hexA(hex, a) {
 //  Les objets du jeu se référencent (une équipe de brancardage porte « sa »
 //  victime…) : une victime devient { $v: id } à l'envoi et redevient l'objet
 //  du poste qui reçoit. Fonctions et éléments de page ne voyagent pas.
-const SKIP = new Set(['picker', 'el', 'giveBtn', 'li']);
+const SKIP = new Set(['picker', 'el', 'giveBtn', 'li', 'route', 'nav', 'skip', 'routeFor', 'rt1', 'rt2', 'rtHome']);   // (trajets : recalculés localement)
 export function makeCodec(state) {
   const isNode = (x) => typeof Node !== 'undefined' && x instanceof Node;
   function enc(x, depth = 0) {
@@ -154,7 +154,7 @@ export function makeCodec(state) {
 
 /** champs d'une victime qui changent en cours de partie (le reste est identique partout) */
 const VFIELDS = ['status', 'assignedTriage', 'triageJudgement', 'triageHistory', 'triagedAt', 'triagedBy', 'triagedByPid',
-  'seenAt', 'seenBy', 'care', 'careLog', 'position', 'garroted', 'x', 'y', 'evac', 'spFlag', 'guard', 'mpLook', 'measuring', 'vitals', 'sinus'];
+  'seenAt', 'seenBy', 'care', 'careLog', 'position', 'garroted', 'x', 'y', 'z', 'evac', 'spFlag', 'guard', 'mpLook', 'measuring', 'vitals', 'sinus'];
 export function victimState(v, codec) {
   const o = {};
   for (const k of VFIELDS) if (v[k] !== undefined) o[k] = codec.enc(v[k]);
@@ -217,6 +217,7 @@ export function createHost({ state, makeTeam, onPlayers, applyInput, extra }) {
         return {
           pid: a.pid, name: a.name, role: a.role, lost: a.age > 6,
           x: Math.round(a.t.team.x), y: Math.round(a.t.team.y),
+          z: a.t.team.z != null ? Math.round(a.t.team.z * 100) / 100 : null,
           tx: tg ? Math.round(tg.victim ? tg.victim.x : tg.x) : null,
           ty: tg ? Math.round(tg.victim ? tg.victim.y : tg.y) : null,
           vid: tg?.victim?.id ?? null,
@@ -335,6 +336,7 @@ export function createPlayer({ pid, state, team, onState, onLost, onVictims, onR
       team.team.x += (me.x - team.team.x) * k;
       team.team.y += (me.y - team.team.y) * k;
       team.team.target = me.target;
+      if (me.z != null) team.team.z = me.z;
     },
     draw(ctx, camera, now) {
       for (const a of others) drawAvatar(ctx, camera, a, { reach: team.team.reach, now, lost: a.lost });

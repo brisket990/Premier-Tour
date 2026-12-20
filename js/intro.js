@@ -9,6 +9,7 @@ import { playVoice } from './voice.js';
 //  Réglages : scenario.json → "intro": { "walkers": [min, max], "text": "…" }  ("enabled": false pour la retirer).
 
 import { logEvent } from './state.js';
+import { straight, pointAt } from './nav.js';
 
 import { figuresOn, drawWalker } from './figures.js';
 import { spritesOn, drawSpriteWalker } from './sprites.js';
@@ -17,6 +18,7 @@ export function createIntro(state, scenario, plan, { team, pma, cri = null, came
   const C = { enabled: true, walkers: [45, 55], speedMps: 3.2, text: 'Si vous pouvez marcher, venez vers moi !', ...(scenario.intro ?? {}) };
   const walkers = [];
   let started = false;
+  let teamGoal = null;                         // point de ralliement (équipe au top départ)
   const pxPerM = plan.w / (scenario.scale?.planWidthMeters ?? 50);
   const speed = C.speedMps * pxPerM;          // px monde par seconde réelle
   const cardW = (state.victims[0]?.w ?? 60) * 0.8;
@@ -26,6 +28,7 @@ export function createIntro(state, scenario, plan, { team, pma, cri = null, came
     if (!C.enabled || started) return;
     started = true;
     const T = team.team;
+    teamGoal = { x: T.x, y: T.y, z: T.z ?? null };
     const n = C.walkers[0] + Math.floor(Math.random() * (C.walkers[1] - C.walkers[0] + 1));
     // points de départ : dans les zones du plan (au prorata de leur poids), sinon autour des victimes
     const rects = (scenario.zones ?? []).flatMap((z) => z.rects.map((r) => ({ r, w: (z.weight ?? 1) * r[2] * r[3] / z.rects.reduce((a, q) => a + q[2] * q[3], 0) })));
@@ -42,7 +45,8 @@ export function createIntro(state, scenario, plan, { team, pma, cri = null, came
     for (let i = 0; i < n; i++) {
       const [x, y] = spot();
       walkers.push({
-        x, y,
+        x, y, z: state.nav ? state.nav.topZ(x, y) : null,
+        near: (1 + Math.random() * 3) * pxPerM,      // s'arrête à quelques mètres du SMUR
         wait: 0.5 + Math.random() * 5,                 // se relèvent par vagues (s)
         phase: 'wait', age: 0, alpha: 0,
         gx: T.x + (Math.random() - 0.5) * 6 * pxPerM, gy: T.y - (1 + Math.random() * 3) * pxPerM,
@@ -77,18 +81,29 @@ export function createIntro(state, scenario, plan, { team, pma, cri = null, came
         if (w.age >= w.wait) w.phase = 'toTeam';
         continue;
       }
-      const [tx, ty] = w.phase === 'toTeam' ? [w.gx, w.gy] : [(cri ?? pma).x, (cri ?? pma).y];
-      const d = Math.hypot(tx - w.x, ty - w.y);
-      const step = w.spd * dt;
-      if (d <= step) {
-        w.x = tx; w.y = ty;
-        if (w.phase === 'toTeam') w.phase = 'toPMA';
-        else { w.phase = 'gone'; }
-      } else {
-        w.x += ((tx - w.x) / d) * step; w.y += ((ty - w.y) / d) * step;
+      // trajet : contourne murs et obstacles (champ de distances partagé par tous les marcheurs)
+      if (!w.route) {
+        const nav = state.nav;
+        const dest = w.phase === 'toTeam' ? teamGoal : (cri ?? pma);
+        if (nav) {
+          w.route = nav.routeField(nav.field(dest), w);
+          w.end = w.phase === 'toTeam' ? Math.max(0, w.route.len - w.near) : w.route.len;
+        } else {
+          w.route = straight(w, w.phase === 'toTeam' ? { x: w.gx, y: w.gy } : dest);
+          w.end = w.route.len;
+        }
+        w.s = 0;
       }
-      if (w.phase === 'toPMA') {
-        const left = Math.hypot((cri ?? pma).x - w.x, (cri ?? pma).y - w.y);
+      w.s = Math.min(w.end, w.s + w.spd * dt);
+      const p = pointAt(w.route, w.s, w.z);
+      w.x = p.x; w.y = p.y;
+      if (p.z != null) w.z = p.z;
+      if (w.s >= w.end) {
+        w.route = null;
+        w.phase = w.phase === 'toTeam' ? 'toPMA' : 'gone';
+      }
+      if (w.phase === 'toPMA' && w.route) {
+        const left = w.route.len - w.s;
         w.alpha = Math.min(1, left / (4 * pxPerM));    // s'efface en arrivant au PMA
       }
       if (w.phase === 'gone') walkers.splice(i, 1);

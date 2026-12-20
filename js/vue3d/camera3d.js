@@ -23,6 +23,7 @@ export class Camera3D extends Camera {
     this.cam = new THREE.PerspectiveCamera(36, 1, 0.1, 500);
     this.ray = new THREE.Raycaster();
     this.picker = null;                  // (raycaster) → victime touchée ou null
+    this.floorPicker = null;             // (raycaster) → plancher touché { x, y, z } ou null
     this._key = '';
     this._v = new THREE.Vector3();
     this._ndc = new THREE.Vector2();
@@ -85,6 +86,11 @@ export class Camera3D extends Camera {
       if (v) return [v.x, v.y];
     }
     return this.ground(sx, sy);
+  }
+
+  /** Plancher visé sous le curseur { x, y, z } (décor 3D), ou null */
+  floorPoint(sx, sy) {
+    return this.floorPicker ? this.floorPicker(this.setRay(sx, sy)) : null;
   }
 
   pan(dx, dy) {

@@ -27,6 +27,7 @@ import { createOutside } from './outside.js';
 import { setupHelp } from './tuto.js';
 import { createHistory } from './history.js';
 import { createTeam } from './team.js';
+import { loadNav } from './nav.js';
 import { createEvacuation } from './evacuation.js';
 import { createRescuers } from './rescuers.js';
 import { createSmurTeams } from './smurTeams.js';
@@ -311,6 +312,9 @@ async function boot() {
     camera.clamp();
   }
 
+  // grille de navigation du lieu : les personnages contournent murs et obstacles, gardent leur étage
+  state.nav = await loadNav(scenario, plan);
+
   // Équipe SMUR (périmètre d'action) et évacuation vers le PMA
   const team = createTeam(state, scenario, plan);
   let amb = null; // créé plus loin (ambiance) ; alertes et annonces l'utilisent
@@ -504,7 +508,12 @@ async function boot() {
         team.team.target = { x: wx, y: wy, victim: v ?? null };
         return;
       }
-      if (!v) { team.goTo(wx, wy); return; }
+      if (!v) {
+        const fp = camera.floorPoint?.(sx, sy);     // vue 3D : le plancher visé (balcon, scène…)
+        if (fp) team.goTo(fp.x, fp.y, null, fp.z);
+        else team.goTo(wx, wy);
+        return;
+      }
       if (team.inReach(v)) examine(v);
       else team.goTo(v.x, v.y, v);
     },
@@ -512,7 +521,7 @@ async function boot() {
 
   if (mod3d) {
     try {
-      view3d = await mod3d.createScene3D({ scenario, plan, planImage, camera, mobile: isMobile(), team: !MPAP && !HOST ? team.team : null });
+      view3d = await mod3d.createScene3D({ scenario, plan, planImage, camera, mobile: isMobile(), team: !MPAP && !HOST ? team.team : null, nav: state.nav });
       renderer.set3D(view3d);
       document.body.classList.add('vue3d');
     } catch (e) {

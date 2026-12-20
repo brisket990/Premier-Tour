@@ -8,7 +8,8 @@
 //  Elles évitent votre propre périmètre pour ne pas doublonner.
 //  Réglages : scenario.json → logistics[].smurTeams, smurTeams { … }.
 
-import { equipesOn, drawSmurTrio, tag, ring } from './equipes.js';
+import { equipesOn, drawSmurTrio, tag, ring, atHeight } from './equipes.js';
+import { routeTo, advance, victimZ } from './nav.js';
 import { assignTriage, markSeen, logEvent } from './state.js';
 import { applyCare, judgeTriage, expectedTriage } from './evolution.js';
 import { CONFIG } from './config.js';
@@ -31,8 +32,9 @@ export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}
   function spawn(fromLabel, forcedId = null) {
     const tm = {
       id: forcedId ?? `SMUR ${++n}`, from: fromLabel, x: entry[0] * plan.w, y: entry[1] * plan.h,
-      target: null, busyUntil: 0, task: 'arrivée', sector: '', triaged: 0, cares: 0, evacs: 0,
+      target: null, busyUntil: 0, task: 'arrivée', sector: '', triaged: 0, cares: 0, evacs: 0, skip: new Set(),
     };
+    if (state.nav) tm.z = state.nav.topZ(tm.x, tm.y);
     teams.push(tm);
     tm.setSector = (z) => {
       tm.sector = z;
@@ -72,6 +74,7 @@ export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}
       if (['pma', 'walking', 'pickup', 'loading', 'transport'].includes(v.evac?.state)) continue;
       if (tm.sector && v.zone !== tm.sector) continue;
       if (playerTeam?.inReach(v)) continue;          // le joueur s'en occupe
+      if (tm.skip.has(v)) continue;                  // inaccessible depuis ici
       const d = Math.hypot(v.x - tm.x, v.y - tm.y);
       if (d < bestD) { bestD = d; best = v; }
     }
@@ -149,22 +152,31 @@ export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}
       }
       const v = tm.target;
       if (!v) continue;
-      const d = Math.hypot(v.x - tm.x, v.y - tm.y);
-      const step = speed * (dtMs / 1000);
-      if (d <= Math.max(step, v.w)) { tm.target = null; work(tm, v); }
-      else { tm.x += ((v.x - tm.x) / d) * step; tm.y += ((v.y - tm.y) / d) * step; }
+      // trajet (contourne les obstacles), refait si la victime a bougé
+      if (tm.routeFor !== v || Math.hypot(v.x - tm.rvx, v.y - tm.rvy) > 1.5 * pxPerM) {
+        tm.route = routeTo(state.nav, tm, { x: v.x, y: v.y, z: victimZ(state.nav, v), dz: 1.2, r: v.w });
+        tm.s = 0; tm.routeFor = v; tm.rvx = v.x; tm.rvy = v.y;
+      }
+      if (advance(tm, speed * (dtMs / 1000))) {
+        const ok = tm.route.ok;
+        tm.target = null; tm.route = null; tm.routeFor = null;
+        if (ok) work(tm, v);
+        else tm.skip.add(v);
+      }
     }
     for (const tm of teams) if (tm.el) tm.el.textContent = `· ${tm.task} · ${tm.triaged} triée${tm.triaged > 1 ? 's' : ''}${tm.evacs ? `, ${tm.evacs} évac.` : ''}`;
   }
 
   function draw(ctx, camera) {
     for (const tm of teams) {
-      const [x, y] = camera.worldToScreen(tm.x, tm.y);
+      const [x, y] = camera.worldToScreen(tm.x, tm.y, tm.z ?? 0);
       if (equipesOn()) {
         const busy = now() < tm.busyUntil && tm.workV;
-        drawSmurTrio(ctx, camera, tm, { victim: busy ? tm.workV : null });
-        tag(ctx, camera, tm.id, busy ? tm.workV.x : tm.x, (busy ? tm.workV.y : tm.y) - 82, '#00695c');
-        if (busy) ring(ctx, camera, tm.workV, 1 - (tm.busyUntil - now()) / (C.examineSec * 1000), '#80cbc4');
+        atHeight(busy ? victimZ(state.nav, tm.workV) : tm.z, () => {
+          drawSmurTrio(ctx, camera, tm, { victim: busy ? tm.workV : null });
+          tag(ctx, camera, tm.id, busy ? tm.workV.x : tm.x, (busy ? tm.workV.y : tm.y) - 82, '#00695c');
+          if (busy) ring(ctx, camera, tm.workV, 1 - (tm.busyUntil - now()) / (C.examineSec * 1000), '#80cbc4');
+        });
         continue;
       }
       ctx.save();

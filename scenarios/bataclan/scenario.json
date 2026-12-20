@@ -348,5 +348,6 @@
   "modele": "bataclan.glb",
   "dossier": "modeles/lieux/",
   "lumieres": "lumieres.json"
- }
+ },
+ "nav": "nav.json"
 }

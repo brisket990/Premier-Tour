@@ -44,13 +44,22 @@ export function orgSprite(org = '') {
   return 'pompier';
 }
 
+// hauteur du sol (m) sous les personnages dessinés (vue 3D : balcon, scène, escaliers)
+let H = 0;
+/** Dessine `fn` avec des personnages posés à la hauteur h (m) */
+export function atHeight(h, fn) {
+  const o = H;
+  H = h ?? 0;
+  try { fn(); } finally { H = o; }
+}
+
 /** Dessine un intervenant, pieds en (wx, wy) du plan. */
 export function drawPerson(ctx, camera, id, pose, wx, wy, { flip = false, alpha = 1, lift = 0 } = {}) {
   const im = eq[id]?.[pose] ?? eq[id]?.face;
   if (!im) return;
   const z = camera.zoom;
   const w = (im.width / PXW) * z, h = (im.height / PXW) * z;
-  const [sx, sy] = camera.worldToScreen(wx, wy);
+  const [sx, sy] = camera.worldToScreen(wx, wy, H);
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.translate(sx, sy - lift * z);
@@ -105,7 +114,7 @@ export function drawSmurTrio(ctx, camera, o, { victim = null, busy = false, t = 
 
 /** Petite étiquette (nom d'équipe) au-dessus des personnages */
 export function tag(ctx, camera, text, wx, wy, color) {
-  const [x, y] = camera.worldToScreen(wx, wy);
+  const [x, y] = camera.worldToScreen(wx, wy, H);
   ctx.save();
   ctx.font = '800 10px system-ui, sans-serif';
   const w = ctx.measureText(text).width + 10;
@@ -118,7 +127,7 @@ export function tag(ctx, camera, text, wx, wy, color) {
 
 /** Anneau de progression au-dessus d'une victime (examen, bilan) */
 export function ring(ctx, camera, v, k, color) {
-  const [x, y] = camera.worldToScreen(v.x, v.y - 34);
+  const [x, y] = camera.worldToScreen(v.x, v.y - 34, H);
   ctx.save();
   ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke();

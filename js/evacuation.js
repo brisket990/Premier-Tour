@@ -11,7 +11,8 @@
 
 import { logEvent } from './state.js';
 import { expectedTriage } from './evolution.js';
-import { equipesOn, drawBearers, orgSprite } from './equipes.js';
+import { equipesOn, drawBearers, orgSprite, atHeight } from './equipes.js';
+import { routeTo, straight, pointAt, victimZ } from './nav.js';
 
 const LOWER_BODY = /cuisse|jambe|genou|pied|mollet|cheville|bassin|fémor|fémur|tibia|abdom|racine/i;
 
@@ -75,6 +76,20 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
   const now = () => state.clock.elapsedMs;
   const travelMs = (x1, y1, x2, y2, v) => (Math.hypot(x2 - x1, y2 - y1) / v) * 1000;
 
+  // ---------- trajets : on contourne murs et obstacles (grille de navigation), sinon ligne droite ----------
+  const nav = () => state.nav ?? null;
+  if (nav()) for (const p of [pma, cri]) p.z ??= nav().topZ(p.x, p.y);
+  for (const tm of teams) tm.z = pma.z ?? null;
+  /** trajet vers le PMA ou le regroupement (champ de distances partagé par tous) */
+  const routeHome = (a, dest = pma) => (nav() ? nav().routeField(nav().field(dest), a) : straight(a, dest));
+  const routeVictim = (a, v) => routeTo(nav(), a, { x: v.x, y: v.y, z: victimZ(nav(), v), dz: 1.2, r: 0.9 * pxPerM });
+  const walkRoutes = new Map();       // victime à pied → trajet
+  const walkRoute = (v) => {
+    let rt = walkRoutes.get(v);
+    if (!rt) { rt = routeHome({ ...v.evac.from }, cri); walkRoutes.set(v, rt); }
+    return rt;
+  };
+
   function ensure(v) {
     v.evac ??= { state: 'none' };
     return v.evac;
@@ -95,9 +110,12 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     logEvent(state, 'evac', { id: v.id, mode: 'walk', ok: cw.ok, by });
     if (!cw.ok) return { ok: false, message: `Ne peut pas marcher : ${cw.reason}` };
     const t = now();
+    const from = { x: v.x, y: v.y, z: victimZ(nav(), v) };
+    const rt = routeHome(from, cri);
+    walkRoutes.set(v, rt);
     Object.assign(v.evac, {
-      state: 'walking', mode: 'walk', by, requestedAt: t, startAt: t, from: { x: v.x, y: v.y },
-      arriveAt: t + travelMs(v.x, v.y, cri.x, cri.y, speed.walk),
+      state: 'walking', mode: 'walk', by, requestedAt: t, startAt: t, from,
+      arriveAt: t + (rt.len / speed.walk) * 1000,
     });
     return { ok: true, message: `Victime orientée à pied vers ${cri.separate ? 'le ' + cri.label.toLowerCase() : 'le PMA'}.` };
   }
@@ -139,10 +157,12 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
   function startJob(tm, v, fx = pma.x, fy = pma.y) {
     const t = now();
     const f = 1 + fatigueOf(tm);   // équipe fatiguée : tout prend plus de temps
-    const toVictim = travelMs(fx, fy, v.x, v.y, speed.empty) * f;
-    const back = travelMs(v.x, v.y, pma.x, pma.y, speed.stretcher) * f;
+    const rt1 = routeVictim({ x: fx, y: fy, z: tm.z }, v);
+    const rt2 = routeHome({ x: v.x, y: v.y, z: victimZ(nav(), v) });
+    const toVictim = (rt1.len / speed.empty) * 1000 * f;
+    const back = (rt2.len / speed.stretcher) * 1000 * f;
     const load = loadMs * f, unload = unloadMs * f;
-    tm.job = { v, fatigue: f - 1, t0: t, fx, fy, at: t + toVictim, loaded: t + toVictim + load, atPMA: t + toVictim + load + back, free: t + toVictim + load + back + unload, vx: v.x, vy: v.y };
+    tm.job = { v, fatigue: f - 1, t0: t, fx, fy, at: t + toVictim, loaded: t + toVictim + load, atPMA: t + toVictim + load + back, free: t + toVictim + load + back + unload, vx: v.x, vy: v.y, rt1, rt2 };
     v.evac.fatigue = f - 1;
     Object.assign(v.evac, { state: 'pickup', team: tm.id, org: tm.org, startAt: t, pickupAt: tm.job.at });
     logEvent(state, 'evac-team', { id: v.id, team: tm.id, fatigue: f - 1, trip: tm.trips + 1, priority: !!v.evac.priority });
@@ -230,7 +250,8 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
       return { ok: true, message: `Brancardage annulé${tm ? ` : ${tm.id} fait demi-tour` : ''}.` };
     }
     if (e.state === 'walking') {
-      if (e.from) { v.x = e.from.x; v.y = e.from.y; }
+      if (e.from) { v.x = e.from.x; v.y = e.from.y; v.z = null; }
+      walkRoutes.delete(v);
       v.evac = { state: 'none' };
       logEvent(state, 'evac-cancel', { id: v.id, was: 'walking' });
       return { ok: true, message: 'Victime rappelée : elle reste sur place.' };
@@ -252,14 +273,16 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
   /** Équipe libérée loin du PMA : elle y retourne à vide (et reste disponible en route) */
   function goHome(tm) {
     const t = now();
-    tm.job = { ret: true, t0: t, fx: tm.x, fy: tm.y, at: t + travelMs(tm.x, tm.y, pma.x, pma.y, speed.empty), fatigue: fatigueOf(tm) };
+    const rtHome = routeHome({ x: tm.x, y: tm.y, z: tm.z });
+    tm.job = { ret: true, t0: t, fx: tm.x, fy: tm.y, at: t + (rtHome.len / speed.empty) * 1000, fatigue: fatigueOf(tm), rtHome };
   }
 
   function arrive(v, t) {
     v.evac.state = 'pma';
     v.evac.arrivedAt = t;
     const d = destOf(v);
-    v.x = d.x; v.y = d.y;
+    v.x = d.x; v.y = d.y; v.z = null;
+    walkRoutes.delete(v);
     // prise en charge médicale au PMA : l'aggravation s'arrête
     if (v.status !== 'DEAD' && !v.evo.frozen) { v.evo.frozen = true; v.evo.frozenAt = t; v.evo.byPMA = true; }
     logEvent(state, 'pma', { id: v.id, mode: v.evac.mode, team: v.evac.team ?? null });
@@ -275,9 +298,9 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
       if (e?.state !== 'walking') continue;
       if (t >= e.arriveAt) arrive(v, e.arriveAt);
       else {
-        const k = (t - e.startAt) / (e.arriveAt - e.startAt);
-        v.x = e.from.x + (cri.x - e.from.x) * k;
-        v.y = e.from.y + (cri.y - e.from.y) * k;
+        const rt = walkRoute(v);
+        const p = pointAt(rt, rt.len * (t - e.startAt) / (e.arriveAt - e.startAt), v.z);
+        v.x = p.x; v.y = p.y; v.z = p.z;
       }
     }
 
@@ -299,26 +322,35 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
       }
       const j = tm.job;
       if (!j) continue;
+      const go = (rt, k, z) => { const p = pointAt(rt, rt.len * Math.min(1, Math.max(0, k)), z); return p; };
       if (j.ret) {                                       // retour à vide vers le PMA
-        if (t >= j.at) { tm.x = pma.x; tm.y = pma.y; tm.job = null; }
-        else { const k = (t - j.t0) / (j.at - j.t0); tm.x = j.fx + (pma.x - j.fx) * k; tm.y = j.fy + (pma.y - j.fy) * k; }
+        if (t >= j.at) { tm.x = pma.x; tm.y = pma.y; tm.z = pma.z ?? null; tm.job = null; }
+        else {
+          j.rtHome ??= routeHome({ x: j.fx, y: j.fy, z: tm.z });
+          const p = go(j.rtHome, (t - j.t0) / (j.at - j.t0), tm.z);
+          tm.x = p.x; tm.y = p.y; tm.z = p.z;
+        }
         continue;
       }
       const v = j.v;
+      j.rt1 ??= routeVictim({ x: j.fx, y: j.fy, z: tm.z }, { x: j.vx, y: j.vy, w: v.w, z: v.z });
+      j.rt2 ??= routeHome({ x: j.vx, y: j.vy, z: victimZ(nav(), v) });
       if (t < j.at) {                                    // en route vers la victime
-        const k = (t - j.t0) / (j.at - j.t0);
-        tm.x = j.fx + (j.vx - j.fx) * k; tm.y = j.fy + (j.vy - j.fy) * k;
+        const p = go(j.rt1, (t - j.t0) / (j.at - j.t0), tm.z);
+        tm.x = p.x; tm.y = p.y; tm.z = p.z;
       } else if (t < j.loaded) {                         // conditionnement
-        tm.x = j.vx; tm.y = j.vy;
+        const p = j.rt1.pts[j.rt1.pts.length - 1];
+        tm.x = p.x; tm.y = p.y; tm.z = p.z ?? tm.z;
         v.evac.state = 'loading';
       } else if (t < j.atPMA) {                          // transport
-        const k = (t - j.loaded) / (j.atPMA - j.loaded);
-        tm.x = v.x = j.vx + (pma.x - j.vx) * k;
-        tm.y = v.y = j.vy + (pma.y - j.vy) * k;
+        const p = go(j.rt2, (t - j.loaded) / (j.atPMA - j.loaded), v.z ?? tm.z);
+        tm.x = v.x = p.x;
+        tm.y = v.y = p.y;
+        tm.z = v.z = p.z;
         v.evac.state = 'transport';
       } else if (t < j.free) {                           // dépose au PMA
         if (v.evac.state !== 'pma') arrive(v, j.atPMA);
-        tm.x = pma.x; tm.y = pma.y;
+        tm.x = pma.x; tm.y = pma.y; tm.z = pma.z ?? null;
       } else {
         tm.job = null; tm.trips++; tm.load = (tm.load ?? 0) + 1;
       }
@@ -415,12 +447,13 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     for (const tm of teams) {
       if (!tm.job || t < tm.arriveAt) continue;
       if (tm.job.ret && t >= tm.job.at) continue;
-      let [x, y] = camera.worldToScreen(tm.x, tm.y);
+      let [x, y] = camera.worldToScreen(tm.x, tm.y, tm.z ?? 0);
       const sid = orgSprite(tm.org);
       if (equipesOn(sid)) {
         const j = tm.job, v = j.v;
         const phase = j.ret || t < j.at ? 'walk' : t < j.loaded ? 'load' : t < j.atPMA ? 'carry' : 'walk';
-        drawBearers(ctx, camera, sid, tm, { v, phase, towardX: pma.x });
+        const ahead = phase === 'carry' && j.rt2 ? pointAt(j.rt2, j.rt2.len * Math.min(1, (t - j.loaded) / (j.atPMA - j.loaded) + 0.02)).x : pma.x;
+        atHeight(phase === 'load' ? victimZ(nav(), v) : tm.z, () => drawBearers(ctx, camera, sid, tm, { v, phase, towardX: ahead }));
         y += 8 * camera.zoom;                         // étiquette sous les pieds
       }
       ctx.save();
@@ -455,7 +488,7 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     for (const v of state.victims) {
       const e = v.evac;
       if (e?.mode !== 'stretcher' || !['queued', 'pickup', 'loading'].includes(e.state)) continue;
-      const [x, y] = camera.worldToScreen(v.x, v.y);
+      const [x, y] = camera.worldToScreen(v.x, v.y, victimZ(nav(), v) ?? 0);
       const prio = !!e.priority;
       const txt = e.state === 'queued'
         ? `${prio ? 'PRIO ' : ''}${waiting.indexOf(v) + 1}`

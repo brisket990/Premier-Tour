@@ -20,6 +20,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TRIAGE, STATUS } from '../config.js';
 import { posture } from '../figures.js';
+import { victimZ } from '../nav.js';
 
 const MODELES = 'modeles/persos/';
 
@@ -156,7 +157,7 @@ function clipFor(v) {
 
 // ---------- Scène ----------
 
-export async function createScene3D({ scenario, plan, planImage, camera, mobile = false, team = null }) {
+export async function createScene3D({ scenario, plan, planImage, camera, mobile = false, team = null, nav = null }) {
   const k = camera.k;
   const V = scenario.vue3d ?? null;          // décor modélisé (Blender) ; sinon relief extrudé depuis le plan
   const [relief, lum, lieu] = await Promise.all([
@@ -386,7 +387,9 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   const ringGeo = new THREE.RingGeometry(0.78, 0.92, 48).rotateX(-Math.PI / 2);
   const thinGeo = new THREE.RingGeometry(0.96, 1.02, 48).rotateX(-Math.PI / 2);
   const discGeo = new THREE.CircleGeometry(0.78, 40).rotateX(-Math.PI / 2);
-  const ringMat = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false });
+  // marquages au sol : décalés en profondeur pour ne jamais se mêler au parquet (scintillement)
+  const ringMat = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   const TRI = Object.fromEntries(Object.entries(TRIAGE).map(([key, t]) => [key, new THREE.Color(t.color).multiplyScalar(2.4)]));
 
   const people = new Map();                      // id victime → personnage
@@ -400,7 +403,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     p.disc = new THREE.Mesh(discGeo, ringMat(0xffffff, 0.12));
     p.halo = new THREE.Mesh(thinGeo, ringMat(0xb8c4d0, 0.7));
     p.crit = new THREE.Mesh(thinGeo, ringMat(0xff2a1e, 0.8));
-    for (const m of [p.ring, p.disc, p.halo, p.crit]) { m.position.y = 0.025; m.renderOrder = 2; m.visible = false; g.add(m); }
+    for (const m of [p.ring, p.disc, p.halo, p.crit]) { m.position.y = 0.06; m.renderOrder = 2; m.visible = false; g.add(m); }
     scene.add(g);
     people.set(v.id, p);
     loadModel(modelFor(v)).then((gltf) => {
@@ -418,11 +421,17 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   const reach = new THREE.Group();
   const reachRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), ringMat(0x78c8ff, 0.75));
   const reachDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), ringMat(0x78c8ff, 0.06));
-  reach.add(reachRing, reachDisc);
-  reach.position.y = 0.02;
+  // fantôme du cercle, visible à travers le décor (équipe sous le balcon)
+  const reachGhost = new THREE.Mesh(reachRing.geometry, new THREE.MeshBasicMaterial({ color: 0x78c8ff, transparent: true, opacity: 0.3, depthTest: false, depthWrite: false, toneMapped: false }));
+  reachGhost.renderOrder = 3;
+  reach.add(reachRing, reachDisc, reachGhost);
+  reach.position.y = 0.06;
+  reach.renderOrder = 2;
   reach.visible = false;
   scene.add(reach);
-  const pathGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const PATH_MAX = 96;                            // trajet réel (il contourne les obstacles)
+  const pathGeo = new THREE.BufferGeometry();
+  pathGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PATH_MAX * 3), 3));
   const path = new THREE.Line(pathGeo, new THREE.LineDashedMaterial({ color: 0x78c8ff, dashSize: 0.5, gapSize: 0.35, transparent: true, opacity: 0.9, toneMapped: false }));
   path.visible = false;
   path.renderOrder = 3;
@@ -471,7 +480,15 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       const o = p.obj.position;
       const a = Math.min(1, dt * 6);
       o.x += (px - o.x) * a; o.z += (pz - o.z) * a;
-      o.y = floorAt(o.x / k, o.z / k);
+      // même niveau que l'équipe (sous le balcon, on reste en bas ; dans l'escalier, chacun sur sa marche)
+      const zRef = kneel ? (victimZ(nav, examined) ?? t.z) : t.z;
+      if (nav && zRef != null) {
+        let n = p.zPrev != null ? nav.nodeAt(o.x / k, o.z / k, p.zPrev) : -1;
+        if (n < 0) n = nav.nodeAt(o.x / k, o.z / k, zRef, 1.2);
+        p.zPrev = n < 0 ? (p.zPrev ?? zRef) : nav.zOf(n);
+        if (Math.abs(p.zPrev - zRef) > 1.6) p.zPrev = zRef;       // décroché (téléportation, réseau) : on recolle
+        o.y = p.zPrev;
+      } else o.y = floorAt(o.x / k, o.z / k);
       let dr = face - p.obj.rotation.y;
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       p.obj.rotation.y += dr * Math.min(1, dt * 8);
@@ -479,20 +496,34 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     });
     // périmètre d'action et trajet
     reach.visible = true;
-    reach.position.set(t.x * k, floorAt(t.x, t.y) + 0.02, t.y * k);
+    const tz = t.z ?? floorAt(t.x, t.y);
+    reach.position.set(t.x * k, tz + 0.06, t.y * k);
     reach.scale.setScalar(t.reach * k);
     reachRing.material.opacity = 0.55 + 0.2 * Math.sin(now * 3);
     const tg = t.target;
     path.visible = !!tg;
     if (tg) {
-      const gx = tg.victim ? tg.victim.x : tg.x, gy = tg.victim ? tg.victim.y : tg.y;
       const pp = pathGeo.attributes.position;
-      pp.setXYZ(0, t.x * k, 0.05, t.y * k);
-      pp.setXYZ(1, gx * k, 0.05, gy * k);
+      let n = 0;
+      pp.setXYZ(n++, t.x * k, tz + 0.08, t.y * k);
+      const rt = t.route;
+      if (rt) {
+        let i = 1;
+        while (i < rt.pts.length - 1 && rt.cum[i] <= (t.s ?? 0)) i++;
+        for (; i < rt.pts.length && n < PATH_MAX; i++) {
+          const q = rt.pts[i];
+          pp.setXYZ(n++, q.x * k, (q.z ?? tz) + 0.08, q.y * k);
+        }
+      } else {
+        const gx = tg.victim ? tg.victim.x : tg.x, gy = tg.victim ? tg.victim.y : tg.y;
+        pp.setXYZ(n++, gx * k, tz + 0.08, gy * k);
+      }
       pp.needsUpdate = true;
+      pathGeo.setDrawRange(0, n);
+      pathGeo.computeBoundingSphere();
       path.computeLineDistances();
     }
-    lantern.position.set(t.x * k, floorAt(t.x, t.y) + 3.4, t.y * k);
+    lantern.position.set(t.x * k, tz + 3.4, t.y * k);
   }
 
   // --- victimes : position, attitude, marquages ---
@@ -512,7 +543,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       const movedBy = [mdx * k, mdy * k];
       p.last.x = v.x; p.last.y = v.y;
       const lift = (v.evac?.state === 'loading' || v.evac?.state === 'transport') ? 0.65 : 0;
-      p.group.position.set(v.x * k, floorAt(v.x, v.y) + lift, v.y * k);
+      p.group.position.set(v.x * k, (victimZ(nav, v) ?? floorAt(v.x, v.y)) + lift, v.y * k);
       // marquages au sol
       const tri = v.assignedTriage && TRI[v.assignedTriage];
       p.ring.visible = !!tri;
@@ -574,7 +605,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       p.last.x = w.x; p.last.y = w.y;
       play(p, w.phase === 'wait' ? (w.age < w.wait * 0.6 ? 'assis' : 'debout') : 'marche', 0.35);
       p.obj.visible = w.alpha > 0.25;
-      p.obj.position.set(w.x * k, floorAt(w.x, w.y), w.y * k);
+      p.obj.position.set(w.x * k, w.z ?? floorAt(w.x, w.y), w.y * k);
       let dr = p.yaw - p.obj.rotation.y;
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       p.obj.rotation.y += dr * Math.min(1, dt * 8);
@@ -592,6 +623,23 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       if (d < bestD) { bestD = d; best = p.v; }
     }
     return best;
+  };
+
+  // --- clic au sol : le plancher visé (balcon, scène, marche…) et non le rez-de-chaussée en dessous ---
+  const floorHits = [], nrm = new THREE.Vector3();
+  camera.floorPicker = (ray) => {
+    if (!lieu) return null;
+    floorHits.length = 0;
+    ray.intersectObject(lieu.scene, true, floorHits);
+    let first = null;
+    for (const h of floorHits) {
+      if (!h.face) continue;
+      if (nrm.copy(h.face.normal).transformDirection(h.object.matrixWorld).y < 0.6) continue;
+      const p = { x: h.point.x / k, y: h.point.z / k, z: h.point.y };
+      if (!nav || nav.nodeAt(p.x, p.y, p.z, 0.35) >= 0) return p;
+      first ??= p;
+    }
+    return first;
   };
 
   // --- lampe torche : suit le curseur, avec un léger retard ---
@@ -656,7 +704,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       if (v.evac?.state === 'pma') continue;
       const p = people.get(v.id);
       const top = p?.ready && !p.hit.isEmpty() ? p.hit.max.y - p.group.position.y + 0.15 : 0.6;
-      const [x, y] = camera.worldToScreen(v.x, v.y, floorAt(v.x, v.y) + top);
+      const [x, y] = camera.worldToScreen(v.x, v.y, (victimZ(nav, v) ?? floorAt(v.x, v.y)) + top);
       let bx = x - 10 * z;
       ctx.save();
       if (v.seenAt == null && !v.assignedTriage) {
