@@ -21,6 +21,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TRIAGE, STATUS } from '../config.js';
 import { posture } from '../figures.js';
 import { victimZ } from '../nav.js';
+import { createAccessoires } from './accessoires.js';
 
 const MODELES = 'modeles/persos/';
 
@@ -152,6 +153,7 @@ function clipFor(v) {
   if (p === 'still') return 'inconscient';
   if (p === 'sit') return 'assis';
   if (p === 'pls') return 'pls';
+  if (v.care?.blanket || v.care?.oxygen) return 'allonge';      // couverte / sous masque : elle ne s'agite plus
   return hash(v.id + 'appel') < 0.35 ? 'appel' : 'allonge';
 }
 
@@ -393,6 +395,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   const TRI = Object.fromEntries(Object.entries(TRIAGE).map(([key, t]) => [key, new THREE.Color(t.color).multiplyScalar(2.4)]));
 
   const people = new Map();                      // id victime → personnage
+  const acc = createAccessoires();
   const box = new THREE.Box3(), hitPt = new THREE.Vector3();
 
   function addVictim(v) {
@@ -564,6 +567,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       if (act) act.timeScale = v.status === STATUS.DEAD ? 0 : 1;
       p.obj.rotation.y = p.yaw;
       p.mixer.update(dt);
+      acc.update(p, v, now);                       // sac, masque et bouteille d'O2, couverture de survie
       // zone cliquable : boîte de la pose, recalculée au changement d'attitude
       if (p.boxClip !== p.cur || p.boxAge++ > 120) {
         p.group.updateMatrixWorld(true);
