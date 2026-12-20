@@ -87,7 +87,7 @@ export function createAccessoires() {
   function bonesOf(p) {
     if (p.bones) return p.bones;
     const B = {};
-    for (const n of ['head', 'neck_01', 'spine_02', 'spine_03', 'pelvis', 'calf_l', 'calf_r', 'foot_l', 'foot_r']) B[n] = p.obj.getObjectByName(n);
+    for (const n of ['head', 'neck_01', 'spine_01', 'spine_02', 'spine_03', 'pelvis', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r', 'hand_l', 'hand_r']) B[n] = p.obj.getObjectByName(n);
     // maillage du corps et sommet du bout du nez (le plus en avant, à hauteur du nez, en pose de repos)
     let body = null;
     p.obj.traverse((o) => { if (o.isSkinnedMesh && (!body || /body|base/i.test(o.name) || o.geometry.attributes.position.count > body.geometry.attributes.position.count && !/body|base/i.test(body.name))) body = o; });
