@@ -22,6 +22,7 @@ import { TRIAGE, STATUS } from '../config.js';
 import { posture } from '../figures.js';
 import { victimZ } from '../nav.js';
 import { createAccessoires } from './accessoires.js';
+import { createBlessures } from './blessures.js';
 
 const MODELES = 'modeles/persos/';
 
@@ -396,6 +397,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
 
   const people = new Map();                      // id victime → personnage
   const acc = createAccessoires();
+  const bl = createBlessures();
   const box = new THREE.Box3(), hitPt = new THREE.Vector3();
 
   function addVictim(v) {
@@ -529,6 +531,64 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     lantern.position.set(t.x * k, tz + 3.4, t.y * k);
   }
 
+  // --- victimes : pas à travers les fauteuils, le comptoir ou les marches ---
+  // Une fois la pose en place, on vérifie que le corps (tête → bassin → pieds,
+  // mains) repose sur un même sol praticable de la grille de marche. Sinon on
+  // cherche, tout près, l'orientation et le léger décalage qui l'y allongent
+  // (entre deux rangées de fauteuils, le long de l'allée…). Décalage visuel
+  // seulement : la victime reste au même endroit pour le jeu.
+  const FIT_BONES = ['head', 'spine_03', 'pelvis', 'foot_l', 'foot_r', 'hand_l', 'hand_r'];
+  const fv = new THREE.Vector3();
+  function fitVictim(p, v) {
+    if (!nav) return;
+    const B = FIT_BONES.map((n) => p.obj.getObjectByName(n));
+    if (B.some((b) => !b)) return;
+    p.group.updateMatrixWorld(true);
+    const th0 = p.fit?.th ?? 0, c0 = Math.cos(-th0), s0 = Math.sin(-th0);
+    const L = B.map((b) => {
+      b.getWorldPosition(fv).sub(p.group.position);
+      return [fv.x * c0 + fv.z * s0, -fv.x * s0 + fv.z * c0];     // repère sans la correction actuelle
+    });
+    // échantillons : tête → haut du dos → bassin → milieu des pieds (tous les 20 cm), et les mains
+    const feet = [(L[3][0] + L[4][0]) / 2, (L[3][1] + L[4][1]) / 2];
+    const spine = [L[0], L[1], L[2], feet];
+    const S = [];
+    for (let i = 0; i < 3; i++) {
+      const [ax, az] = spine[i], [bx, bz] = spine[i + 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2));
+      for (let j = 0; j < n; j++) S.push([ax + (bx - ax) * j / n, az + (bz - az) * j / n, 1]);
+    }
+    S.push([feet[0], feet[1], 1], [L[5][0], L[5][1], 0.5], [L[6][0], L[6][1], 0.5]);
+    const px = 1 / k;
+    const blocked = (th, ox, oz) => {
+      const c = Math.cos(th), sn = Math.sin(th);
+      const X = v.x + ox * px, Y = v.y + oz * px;
+      const z0 = nav.topZ(X + (L[2][0] * c + L[2][1] * sn) * px, Y + (-L[2][0] * sn + L[2][1] * c) * px);
+      let bad = 0;
+      for (const [x, z, w] of S) {
+        const wx = X + (x * c + z * sn) * px, wz = Y + (-x * sn + z * c) * px;
+        if (nav.nodeAt(wx, wz, z0, 0.2) < 0) bad += w;
+      }
+      return bad;
+    };
+    let best = { th: 0, ox: 0, oz: 0 }, bs = blocked(0, 0, 0);
+    if (bs >= 1.5) {
+      bs = bs * 10;
+      for (let a = 0; a < 24; a++) {
+        const th = (a < 12 ? a : a - 24) * Math.PI / 12;
+        for (let ox = -0.9; ox <= 0.91; ox += 0.15) for (let oz = -0.9; oz <= 0.91; oz += 0.15) {
+          const r = Math.hypot(ox, oz);
+          if (r > 0.92) continue;
+          const sc = blocked(th, ox, oz) * 10 + r + Math.abs(th) * 0.3;
+          if (sc < bs) { bs = sc; best = { th, ox, oz }; }
+        }
+      }
+    }
+    p.fit = best;
+    p.fitBad = blocked(best.th, best.ox, best.oz);    // reste en travers d'un obstacle (0 : bien posé)
+    p.boxClip = null;                              // zone cliquable à recalculer
+  }
+
   // --- victimes : position, attitude, marquages ---
   function updateVictims(state, dt, now) {
     const seen = new Set();
@@ -546,7 +606,10 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       const movedBy = [mdx * k, mdy * k];
       p.last.x = v.x; p.last.y = v.y;
       const lift = (v.evac?.state === 'loading' || v.evac?.state === 'transport') ? 0.65 : 0;
-      p.group.position.set(v.x * k, (victimZ(nav, v) ?? floorAt(v.x, v.y)) + lift, v.y * k);
+      const still = !lift && v.evac?.state !== 'walking';
+      const f = still && p.fit ? p.fit : null;
+      const fx = v.x + (f ? f.ox / k : 0), fy = v.y + (f ? f.oz / k : 0);
+      p.group.position.set(fx * k, (f && nav ? nav.topZ(fx, fy) : (victimZ(nav, v) ?? floorAt(v.x, v.y))) + lift, fy * k);
       // marquages au sol
       const tri = v.assignedTriage && TRI[v.assignedTriage];
       p.ring.visible = !!tri;
@@ -565,9 +628,14 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       // les morts ne respirent plus
       const act = p.actions.get(p.cur);
       if (act) act.timeScale = v.status === STATUS.DEAD ? 0 : 1;
-      p.obj.rotation.y = p.yaw;
+      p.obj.rotation.y = p.yaw + (f ? f.th : 0);
       p.mixer.update(dt);
+      // placement vérifié une fois la pose en place (et à chaque déplacement de la victime)
+      const fitKey = still ? `${v.x | 0},${v.y | 0},${p.cur}` : null;
+      if (fitKey !== p.fitKey) { p.fitKey = fitKey; p.fitAt = fitKey ? now + 0.7 : null; if (!fitKey) p.fit = null; }
+      if (p.fitAt != null && now >= p.fitAt) { p.fitAt = null; fitVictim(p, v); }
       acc.update(p, v, now);                       // sac, masque et bouteille d'O2, couverture de survie
+      bl.update(p, v, now, dt);                    // plaies, flaques, pansements, garrots
       // zone cliquable : boîte de la pose, recalculée au changement d'attitude
       if (p.boxClip !== p.cur || p.boxAge++ > 120) {
         p.group.updateMatrixWorld(true);
@@ -734,5 +802,5 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     }
   }
 
-  return { render, drawBadges, resize, canvas, floorAt, scene };
+  return { render, drawBadges, resize, canvas, floorAt, scene, people };
 }

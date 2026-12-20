@@ -833,7 +833,7 @@ async function boot() {
     }
   }
 
-  if (authorized) window.sim = { state, camera, modal, debrief, team, evac, rescuers, smur, pompiers, examine, get mpHost() { return mpHost; }, get mpPlayer() { return mpPlayer; } }; // accès console (formateur / tests)
+  if (authorized) window.sim = { state, camera, modal, debrief, team, evac, rescuers, smur, pompiers, examine, get mpHost() { return mpHost; }, get view3d() { return view3d; }, get mpPlayer() { return mpPlayer; } }; // accès console (formateur / tests)
   else $('hud-debrief').hidden = true;
 
   // Retour au menu (tous modes), avec confirmation
