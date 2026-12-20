@@ -253,6 +253,47 @@ function boneInverseOf(obj, name) {
   return out;
 }
 
+// ---------- amputation : le membre s'arrête au niveau de la plaie ----------
+// On raccourcit l'os coupé (le long de son axe) et on réduit à rien ce qui
+// est au-delà ; un moignon sanglant ferme le bout (pansé une fois traité).
+const CUT = {
+  foot: ['calf', 1, 'foot'], ankle: ['calf', 1, 'foot'],
+  calf: ['calf', 0.5, 'foot'], leg: ['calf', 0.5, 'foot'], knee: ['thigh', 1, 'calf'],
+  thigh: ['thigh', 0.55, 'calf'],
+  hand: ['lowerarm', 1, 'hand'], forearm: ['lowerarm', 0.5, 'hand'], elbow: ['upperarm', 1, 'lowerarm'], arm: ['upperarm', 0.55, 'lowerarm'],
+};
+const stumpGeo = new THREE.SphereGeometry(1, 16, 10);
+const stumpMat = new THREE.MeshStandardMaterial({ color: 0x4a0404, roughness: 0.3 });
+const stumpBandage = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.9 });
+function makeAmputation(obj, R, m) {
+  const c = CUT[m.region];
+  if (!c) return null;
+  const s = m.side === 'R' ? '_r' : '_l';
+  const bone = obj.getObjectByName(c[0] + s), gone = obj.getObjectByName(c[2] + s);
+  if (!bone || !gone || !R.get(c[0] + s) || !R.get(c[2] + s)) return null;
+  // rayon du membre au bout coupé
+  const A = R.get(c[0] + s), B = R.get(c[2] + s);
+  const end = new THREE.Vector3().lerpVectors(A, B, c[1]), axis = v1.subVectors(B, A).normalize().clone();
+  let rad = 0;
+  obj.traverse((o) => {
+    if (!o.isSkinnedMesh || o.userData.decal || SKIP.test(o.name) || /hair/i.test(o.name)) return;
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      v3.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix).sub(end);
+      const al = v3.dot(axis);
+      if (Math.abs(al) > 0.03) continue;
+      const r = v3.addScaledVector(axis, -al).length();
+      if (r < 0.12 && r > rad) rad = r;
+    }
+  });
+  rad = Math.max(0.03, Math.min(0.08, rad || 0.045)) * 1.05;
+  const cap = new THREE.Mesh(stumpGeo, stumpMat);
+  cap.position.copy(gone.position);               // au bout de l'os raccourci (repère de l'os, mis à l'échelle avec lui)
+  cap.scale.set(rad * 0.95, rad * 0.4 / c[1], rad * 0.95);
+  bone.add(cap);
+  return { bone, len: c[1], gone, cap, i: m.i };
+}
+
 // ---------- par victime ----------
 export function createBlessures() {
   const careKey = (v) => v.careLog?.length ?? 0;
@@ -280,6 +321,8 @@ export function createBlessures() {
       if (!decal) return;
       p.wounds.push({ m, i, decal, mat, hit, rad, bleedKind, big, dressing: null, pool: null, poolR: 0, state: null });
     });
+    // amputations
+    p.amputs = W.filter((m) => m.kind === 'amput').map((m) => makeAmputation(p.obj, R, m)).filter(Boolean);
     // garrots déjà en place à l'arrivée (posés par des témoins)
     p.tqs = new Map();
     W.forEach((m) => {
@@ -319,6 +362,14 @@ export function createBlessures() {
     if (p.wounds === undefined) build(p, v);
     if (!p.wounds) return;
     if (p.careSeen !== careKey(v)) { p.careSeen = careKey(v); applyCare(p, v); }
+    // amputations : réappliquées après l'animation (qui remet les échelles des os)
+    for (const a of p.amputs ?? []) {
+      a.bone.scale.y = a.len;
+      a.gone.scale.setScalar(1e-4);
+      a.bone.updateMatrixWorld(true);
+      const dressed = (v.careLog ?? []).some((c) => c.w === a.i && (c.action === 'compressive' || c.action === 'hemostatic'));
+      a.cap.material = dressed ? stumpBandage : stumpMat;
+    }
     const ev = v.evac?.state;
     const onFloor = ev !== 'walking' && ev !== 'loading' && ev !== 'transport';
     // état du saignement : relu de temps en temps (il change avec les gestes et le temps)

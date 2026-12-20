@@ -23,6 +23,7 @@ import { posture } from '../figures.js';
 import { victimZ } from '../nav.js';
 import { createAccessoires } from './accessoires.js';
 import { createBlessures } from './blessures.js';
+import { createCasting, varier } from './apparence.js';
 
 const MODELES = 'modeles/persos/';
 
@@ -123,17 +124,6 @@ async function loadRelief(url) {
 }
 
 // ---------- Choix du personnage et de son attitude ----------
-
-function modelFor(v) {
-  const c = v.clinical ?? {};
-  const r = hash(v.id);
-  const fem = c.sex ? /^f/i.test(c.sex) : r < 0.45;
-  const age = +c.age || 0;
-  if (age && age < 14) return fem ? 'e2' : 'e1';
-  if (age >= 62) return fem ? 's2' : 's1';
-  const n = 1 + Math.floor(hash(v.id + '#') * 4);
-  return (fem ? 'f' : 'h') + n;
-}
 
 const LYING = new Set(['allonge', 'inconscient', 'jambes', 'flechi', 'appel', 'pls']);
 
@@ -398,6 +388,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   const people = new Map();                      // id victime → personnage
   const acc = createAccessoires();
   const bl = createBlessures();
+  const modelFor = createCasting(mobile);         // un modèle par victime, le moins répété possible
   const box = new THREE.Box3(), hitPt = new THREE.Vector3();
 
   function addVictim(v) {
@@ -411,8 +402,11 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     for (const m of [p.ring, p.disc, p.halo, p.crit]) { m.position.y = 0.06; m.renderOrder = 2; m.visible = false; g.add(m); }
     scene.add(g);
     people.set(v.id, p);
-    loadModel(modelFor(v)).then((gltf) => {
+    const mid = modelFor(v);
+    loadModel(mid).then((gltf) => {
       Object.assign(p, instantiate(gltf));
+      p.obj.userData.model = mid;
+      varier(p.obj, v.id);                       // couleurs du haut, du pantalon, des cheveux propres à la victime
       // léger écart de taille entre personnes
       p.obj.scale.setScalar(0.94 + hash(v.id + 's') * 0.1);
       g.add(p.obj);
@@ -651,7 +645,8 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
 
   // --- impliqués qui se relèvent et marchent vers l'équipe puis le PMA (intro) ---
   const walkerPool = new Map();                  // objet marcheur → personnage
-  const WALK_MODELS = ['h1', 'h2', 'h3', 'h4', 'f1', 'f2', 'f3', 'f4', 's1', 's2'];
+  const WALK_MODELS = mobile ? ['h1', 'h2', 'h3', 'h4', 'f1', 'f2', 'f3', 'f4', 's1', 's2']
+    : [...Array.from({ length: 18 }, (_, i) => `h${i + 1}`), ...Array.from({ length: 18 }, (_, i) => `f${i + 1}`), 's1', 's2', 's3', 's4', 's5', 's6'];
   const maxWalkers = mobile ? 16 : 60;
   function updateWalkers(list, dt) {
     const alive = new Set(list ?? []);

@@ -57,6 +57,105 @@ CAST = [
          hair='braid01', skin='young_african_female', clothes=['female_casualsuit01', 'shoes06'], teintes=[('casualsuit01', (0, 0, 1, 0.47), (0.85, 0.62, 0.1)), ('casualsuit01', (0.7, 0.55, 1, 0.92), (0.85, 0.62, 0.1))]),
 ]
 
+# ---------------------------------------------------------------- foule variée
+# Personnages tirés au sort (graine fixe : toujours les mêmes) dans les ressources
+# CC0 : peau, coiffure et couleur de cheveux, sourcils, morphologie, tenue,
+# couleur du haut et du bas (zones de la texture recolorées, plis gardés).
+import random as _random
+
+PEAUX_H = [('young_caucasian_male', (0.05, 0.9, 0.05)), ('young_caucasian_male2', (0.05, 0.9, 0.05)), ('young_african_male', (0.05, 0.1, 0.85)),
+           ('young_asian_male', (0.85, 0.1, 0.05)), ('middleage_caucasian_male', (0.05, 0.9, 0.05)), ('middleage_african_male', (0.05, 0.15, 0.8)),
+           ('middleage_asian_male', (0.8, 0.15, 0.05))]
+PEAUX_F = [('young_caucasian_female', (0.05, 0.9, 0.05)), ('young_african_female', (0.05, 0.1, 0.85)), ('young_asian_female', (0.85, 0.1, 0.05)),
+           ('middleage_caucasian_female', (0.05, 0.9, 0.05)), ('middleage_african_female', (0.05, 0.15, 0.8)), ('middleage_asian_female', (0.8, 0.15, 0.05)),
+           ('callharvey3d_midtoned_female', (0.15, 0.7, 0.15)), ('cutoff3d_indian_female_skin', (0.35, 0.55, 0.1)), ('darthfurby_caucasian_female', (0.05, 0.9, 0.05)),
+           ('flower-angel_red_head_skin', (0.05, 0.9, 0.05)), ('nyloseth_zoeyskin', (0.05, 0.9, 0.05)), ('toigo_light_skin_female_freckles', (0.05, 0.9, 0.05)),
+           ('toigo_light_skin_female_bronze', (0.1, 0.8, 0.1)), ('onlytheghosts_young_eurasian_female', (0.4, 0.55, 0.05))]
+PEAUX_SH = [('old_caucasian_male', (0.05, 0.9, 0.05)), ('old_african_male', (0.05, 0.1, 0.85)), ('old_asian_male', (0.85, 0.1, 0.05))]
+PEAUX_SF = [('old_caucasian_female', (0.05, 0.9, 0.05)), ('old_african_female', (0.05, 0.1, 0.85)), ('old_asian_female', (0.85, 0.1, 0.05))]
+COIFF_H = ['short01', 'short02', 'short03', 'short04']
+COIFF_F = ['bob01', 'bob02', 'braid01', 'long01', 'ponytail01']
+CHEVEUX = [None, None, (0.04, 0.03, 0.025), (0.05, 0.035, 0.02), (0.22, 0.13, 0.06), (0.42, 0.3, 0.14), (0.62, 0.48, 0.25), (0.35, 0.1, 0.04)]
+HAUTS = [(0.08, 0.08, 0.09), (0.85, 0.85, 0.83), (0.55, 0.06, 0.07), (0.1, 0.3, 0.14), (0.42, 0.42, 0.44), (0.12, 0.17, 0.38), (0.7, 0.5, 0.1),
+         (0.45, 0.12, 0.35), (0.08, 0.38, 0.4), (0.75, 0.32, 0.42), (0.85, 0.42, 0.1), (0.3, 0.2, 0.12), (0.55, 0.65, 0.8)]
+BAS = [None, None, (0.06, 0.06, 0.07), (0.3, 0.3, 0.32), (0.55, 0.46, 0.32), (0.1, 0.12, 0.22), (0.28, 0.3, 0.2)]
+# zones des textures (fractions de l'image, depuis le haut) : haut (t-shirt…), bas (jean…)
+TENUES_H = {
+    'male_casualsuit01': dict(bas=[(0, 0, 1, 1)]),
+    'male_casualsuit02': dict(haut=[(0, 0, 1, 0.42)], bas=[(0, 0.42, 0.8, 1)]),
+    'male_casualsuit03': dict(bas=[(0, 0, 0.62, 0.55)]),
+    'male_casualsuit04': dict(haut=[(0, 0, 1, 0.42)], bas=[(0, 0.42, 0.8, 1)]),
+    'male_casualsuit05': dict(bas=[(0, 0.55, 0.62, 1)]),
+    'male_casualsuit06': dict(bas=[(0, 0.42, 0.8, 1)]),
+    'male_elegantsuit01': dict(),
+}
+TENUES_F = {
+    'female_casualsuit01': dict(haut=[(0, 0, 1, 0.47), (0.7, 0.55, 1, 0.92)], bas=[(0, 0.47, 0.7, 1)]),
+    'female_casualsuit02': dict(haut=[(0, 0, 1, 0.47), (0.7, 0.55, 1, 0.92)], bas=[(0, 0.47, 0.7, 1)]),
+    'female_sportsuit01': dict(haut=[(0, 0, 1, 0.47), (0.7, 0.55, 1, 0.92)]),
+    'female_elegantsuit01': dict(),
+}
+
+
+def cast_genere():
+    rnd = _random.Random(92)
+    out = []
+
+    def tenue(table, enfant=False):
+        nom = rnd.choice(list(table))
+        z = table[nom]
+        t = []
+        if z.get('haut'):
+            c = rnd.choice(HAUTS)
+            t += [(nom.split('_', 1)[1], b, c) for b in z['haut']]
+        if z.get('bas'):
+            c = rnd.choice(BAS[:2] + [(0.55, 0.46, 0.32), (0.06, 0.06, 0.07)] if enfant else BAS)
+            if c:
+                t += [(nom.split('_', 1)[1], b, c, 0.1) for b in z['bas']]
+        return nom, t
+
+    def perso(id_, sexe, age_ans, ph_age, peaux, coiffs, tenues, chaussures, enfant=False, senior=False):
+        peau, race = rnd.choice(peaux)
+        nom, t = tenue(tenues, enfant)
+        coiff = rnd.choice(coiffs + (['afro01'] if race[2] > 0.5 else []))
+        ch = (0.75, 0.75, 0.74) if senior and rnd.random() < 0.8 else rnd.choice(CHEVEUX)
+        ph = dict(gender=1 if sexe == 'M' else 0, age=ph_age, muscle=round(rnd.uniform(0.35, 0.7), 2),
+                  weight=round(rnd.uniform(0.3, 0.85), 2), height=round(rnd.uniform(0.35, 0.7), 2))
+        if sexe == 'F':
+            ph['cupsize'] = 0 if enfant else round(rnd.uniform(0.35, 0.65), 2)
+        d = dict(id=id_, sexe=sexe, age=age_ans, ph=ph, race=race, hair=coiff, skin=peau,
+                 clothes=[nom, rnd.choice(chaussures)], sourcils='eyebrow%03d' % rnd.randint(1, 12), tex=512)
+        if t:
+            d['teintes'] = t
+        if ch:
+            d['cheveux'] = ch
+        out.append(d)
+
+    for i in range(14):
+        a = rnd.randint(18, 55)
+        perso(f'h{5 + i}', 'M', a, round(0.5 + (a - 25) * 0.008, 3), PEAUX_H, COIFF_H, TENUES_H, ['shoes01', 'shoes02', 'shoes04'])
+    for i in range(14):
+        a = rnd.randint(18, 55)
+        perso(f'f{5 + i}', 'F', a, round(0.5 + (a - 25) * 0.008, 3), PEAUX_F, COIFF_F, TENUES_F, ['shoes03', 'shoes05', 'shoes06'])
+    for i in range(4):
+        a = rnd.randint(64, 82)
+        sexe = 'M' if i % 2 == 0 else 'F'
+        perso(f's{3 + i}', sexe, a, round(0.8 + (a - 64) * 0.006, 3), PEAUX_SH if sexe == 'M' else PEAUX_SF,
+              ['short01', 'short02'] if sexe == 'M' else ['bob02', 'bob01', 'long01'],
+              {k: TENUES_H[k] for k in ('male_casualsuit03', 'male_casualsuit05', 'male_casualsuit06', 'male_elegantsuit01')} if sexe == 'M'
+              else {k: TENUES_F[k] for k in ('female_casualsuit01', 'female_elegantsuit01')}, ['shoes02', 'shoes03', 'shoes05'], senior=True)
+    for i in range(4):
+        a = rnd.randint(6, 12)
+        sexe = 'M' if i % 2 == 0 else 'F'
+        perso(f'e{3 + i}', sexe, a, round(0.1 + (a - 6) * 0.015, 3), [x for x in (PEAUX_H if sexe == 'M' else PEAUX_F) if x[0].startswith('young')],
+              ['short02', 'short03'] if sexe == 'M' else ['ponytail01', 'braid01', 'bob01'],
+              {k: TENUES_H[k] for k in ('male_casualsuit02', 'male_casualsuit04', 'male_casualsuit06')} if sexe == 'M'
+              else {k: TENUES_F[k] for k in ('female_casualsuit01', 'female_casualsuit02', 'female_sportsuit01')}, ['shoes01', 'shoes06'], enfant=True)
+    return out
+
+
+CAST += cast_genere()
+
 # Intervenants : tenue colorée par matériau (pas de tenue métier dans les packs CC0)
 EQUIPES = [
     dict(id='smur', sexe='M', age=38, ph=dict(gender=1, age=0.6, muscle=0.6, weight=0.55, height=0.58), race=(0.05, 0.9, 0.05),
@@ -85,7 +184,7 @@ def build(spec):
     a, c, af = spec['race']
     ph['race'] = dict(asian=a, caucasian=c, african=af)
     info['phenotype'] = ph
-    info.update(dict(rig='game_engine', eyes='low-poly.mhclo', eyebrows='eyebrow001.mhclo', eyelashes='eyelashes01.mhclo',
+    info.update(dict(rig='game_engine', eyes='low-poly.mhclo', eyebrows=spec.get('sourcils', 'eyebrow001') + '.mhclo', eyelashes='eyelashes01.mhclo',
                      hair=spec['hair'] + '.mhclo', clothes=[c + '.mhclo' for c in spec['clothes']],
                      skin_mhmat=spec['skin'] + '.mhmat', skin_material_type='MAKESKIN', name=spec['id']))
     s = HS.get_default_deserialization_settings()
@@ -252,7 +351,9 @@ def recolor(meshes, rules):
     La luminosité d'origine est gardée (plis, coutures), seule la teinte change.
     """
     import numpy as np
-    for garment, box, rgb in rules:
+    for rule in rules:
+        garment, box, rgb = rule[:3]
+        smin = rule[3] if len(rule) > 3 else 0.3
         for o in meshes:
             if garment not in o.name:
                 continue
@@ -275,13 +376,37 @@ def recolor(meshes, rules):
                 hue = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) / 6
                 yy, xx = np.mgrid[0:h, 0:w]
                 x0, y0, x1, y1 = box
-                m = (sat > 0.3) & (hue > 0.5) & (hue < 0.72) & (mx > 0.06) & \
+                m = (sat > smin) & (hue > 0.5) & (hue < 0.72) & (mx > 0.06) & \
                     (xx >= x0 * w) & (xx < x1 * w) & (yy >= y0 * h) & (yy < y1 * h)
                 if m.any():
                     vm = mx[m].mean()
                     im[m] = np.clip(np.array(rgb, np.float32)[None, :] * (mx[m] / vm)[:, None], 0, 1)
                     px[..., :3] = im
                 img.pixels.foreach_set(px[::-1].ravel())
+                img.pack()
+                tex.image = img
+
+
+def tint_hair(meshes, hair, rgb):
+    """Couleur des cheveux : luminance de la texture d'origine × teinte voulue (mèches gardées)."""
+    import numpy as np
+    for o in meshes:
+        if hair not in o.name:
+            continue
+        for slot in o.material_slots:
+            nt = slot.material.node_tree
+            for tex in [n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image and 'normal' not in n.image.name.lower()][:1]:
+                img = tex.image.copy()
+                img.name = o.name + '.teinte'
+                w, h = img.size
+                px = np.empty(w * h * 4, np.float32)
+                img.pixels.foreach_get(px)
+                px = px.reshape(h, w, 4)
+                lum = px[..., :3] @ np.array([0.3, 0.59, 0.11], np.float32)
+                a = px[..., 3] > 0.05
+                ref = lum[a].mean() if a.any() else 0.2
+                px[..., :3] = np.clip(np.array(rgb, np.float32)[None, None, :] * (lum / max(ref, 1e-3))[..., None], 0, 1)
+                img.pixels.foreach_set(px.ravel())
                 img.pack()
                 tex.image = img
 
@@ -304,11 +429,13 @@ def export(spec, anims, preview=False):
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
     if 'teintes' in spec:
         recolor(meshes, spec['teintes'])
+    if 'cheveux' in spec:
+        tint_hair(meshes, spec['hair'], spec['cheveux'])
     bake_flat_textures(meshes)
     shot = setup_preview(rig, meshes, spec) if preview else None
     for name in anims:
         make_action(rig, meshes, name, anim_keys(name), shot)
-    downscale_images()
+    downscale_images(spec.get('tex', TEX))
     for tr in rig.animation_data.nla_tracks:
         tr.mute = False
     os.makedirs(OUT, exist_ok=True)
