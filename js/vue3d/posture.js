@@ -66,6 +66,55 @@ function headSign(bone, child) {
   return c.crossVectors(UP, d).dot(axis) >= 0 ? 1 : -1;
 }
 
+// ---------- assise : fesses au sol ----------
+// La pose « assis » fabriquée dans Blender laisse le bassin 15 à 30 cm au-dessus
+// des talons : posée par les pieds, la victime semble flotter. On mesure l'écart
+// une fois la pose en place, on descend le bassin jusqu'au sol et on fait pivoter
+// les jambes à la hanche pour que les pieds restent posés (genoux un peu plus hauts).
+const V = new THREE.Vector3(), side = new THREE.Vector3(), fwd = new THREE.Vector3();
+function mesureAssise(p) {
+  let all = Infinity, fesses = Infinity;
+  p.obj.updateMatrixWorld(true);
+  p.obj.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, bones = o.skeleton.bones;
+    for (let i = 0; i < si.count; i += 2) {
+      o.getVertexPosition(i, V).applyMatrix4(o.matrixWorld);
+      if (V.y < all) all = V.y;
+      let bw = 0, bi = 0;
+      for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; bi = si.getComponent(i, k); } }
+      if (bones[bi]?.name === 'pelvis' && V.y < fesses) fesses = V.y;
+    }
+  });
+  return Number.isFinite(fesses) ? Math.max(0, fesses - all - 0.002) : 0;
+}
+function asseoir(B, drop) {
+  const fq = ['_l', '_r'].map((sd) => B['foot' + sd]?.getWorldQuaternion(new THREE.Quaternion()));
+  const pel = B.pelvis;
+  pel.getWorldPosition(a); a.y -= drop;
+  pel.position.copy(pel.parent.worldToLocal(a));
+  pel.updateMatrixWorld(true);
+  if (!B.thigh_l || !B.thigh_r) return;
+  side.subVectors(pos(B.thigh_l, b), pos(B.thigh_r, c)); side.y = 0;
+  if (side.lengthSq() < 1e-6) return;
+  side.normalize();
+  fwd.crossVectors(UP, side);
+  ['_l', '_r'].forEach((sd, i) => {
+    const th = B['thigh' + sd], ft = B['foot' + sd];
+    if (!th || !ft) return;
+    pos(th, a); pos(ft, b);
+    d.subVectors(b, a);
+    const pf = d.dot(fwd), pu = d.dot(UP), rho = Math.hypot(pf, pu);
+    const pu2 = Math.min(pu + drop, rho * 0.97);
+    const th2 = Math.atan2(pu2, Math.sign(pf || 1) * Math.sqrt(Math.max(0, rho * rho - pu2 * pu2)));
+    turn(th, side, th2 - Math.atan2(pu, pf));
+    // le pied garde son orientation : semelle à plat
+    ft.parent.getWorldQuaternion(q2).invert().multiply(fq[i]);
+    ft.quaternion.copy(q2);
+    ft.updateMatrixWorld(true);
+  });
+}
+
 const GESTES = ['tete', 'main', 'main', 'jambe', 'tete'];
 const BONES = ['pelvis', 'spine_02', 'head', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r',
   'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r', 'ball_l', 'ball_r'];
@@ -83,6 +132,7 @@ export function createPosture() {
       // pose laissée par l'animation, remise en place avant l'image suivante : le mélangeur
       // ne réécrit un os que si sa valeur animée change, nos décalages s'additionneraient sinon
       saved: list.map((o) => [o, o.quaternion.clone()]), dirty: false,
+      pelvisPos: B.pelvis?.position.clone(), drop: {}, dropW: 0,
       head: (r('h') < 0.5 ? -1 : 1) * (0.25 + r('hh') * 0.55),
       arm: {
         _l: raised && r('side') < 0.5 ? 2.3 + r('aL') * 0.5 : -0.1 + r('aL') * 0.85,
@@ -120,6 +170,7 @@ export function createPosture() {
     const P = p.posture;
     if (!P?.dirty) return;
     for (const [o, q] of P.saved) o.quaternion.copy(q);
+    if (P.pelvisPos) P.B.pelvis.position.copy(P.pelvisPos);
     P.dirty = false;
   }
 
@@ -129,6 +180,7 @@ export function createPosture() {
     const P = profile(p), B = P.B;
     if (!B.pelvis || !B.head) return;
     for (const [o, q] of P.saved) q.copy(o.quaternion);
+    P.pelvisPos?.copy(B.pelvis.position);
     P.dirty = true;
     const moving = MOVING.has(v.evac?.state);
     const lying = LYING.has(p.cur) && !moving;
@@ -143,7 +195,8 @@ export function createPosture() {
       : p.cur === 'inconscient' || p.cur === 'pls' ? 0.12
       : (v.status === STATUS.CRITICAL ? 1.4 : 1) * (covered || v.care?.oxygen ? 0.4 : 1);
     P.life += (lifeT - P.life) * Math.min(1, dt * 1.5);
-    if (!(lying || sitting) || (P.w < 0.01 && P.life < 0.01)) return;
+    if (!sitting) P.dropW = 0;
+    if (!(lying || sitting) || (lying && P.w < 0.01 && P.life < 0.01)) return;
 
     p.obj.updateMatrixWorld(true);
     pos(B.pelvis, base);
@@ -200,6 +253,11 @@ export function createPosture() {
         }
       }
     } else {
+      // fesses au sol (écart mesuré une fois la pose en place)
+      const ws = p.actions?.get(p.cur)?.getEffectiveWeight() ?? 0;
+      if (!(p.cur in P.drop) && ws > 0.95) P.drop[p.cur] = mesureAssise(p);
+      P.dropW += ((P.drop[p.cur] ?? 0) * ws - P.dropW) * Math.min(1, dt * 4);
+      if (P.dropW > 0.005) asseoir(B, P.dropW);
       // assise : regarde autour d'elle, le buste se balance, les mains bougent un peu
       turn(B.spine_02, UP, L * 0.05 * noise(now * 0.5, s + 31));
       turn(B.head, UP, L * (0.3 * noise(now * 0.6, s + 37) + 0.6 * ge('tete') * gdir));

@@ -566,18 +566,28 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       b.getWorldPosition(fv).sub(p.group.position);
       return [fv.x * c0 + fv.z * s0, -fv.x * s0 + fv.z * c0];     // repère sans la correction actuelle
     });
-    // échantillons : tête → haut du dos → bassin → milieu des pieds (tous les 20 cm), et les mains
-    const feet = [(L[3][0] + L[4][0]) / 2, (L[3][1] + L[4][1]) / 2];
-    const spine = [L[0], L[1], L[2], feet];
+    // échantillons : tête → haut du dos → bassin, puis chaque jambe jusqu'au pied (tous les 20 cm), et les mains
     const S = [];
-    for (let i = 0; i < 3; i++) {
-      const [ax, az] = spine[i], [bx, bz] = spine[i + 1];
+    const seg = ([ax, az], [bx, bz], w) => {
       const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2));
-      for (let j = 0; j < n; j++) S.push([ax + (bx - ax) * j / n, az + (bz - az) * j / n, 1]);
-    }
-    S.push([feet[0], feet[1], 1], [L[5][0], L[5][1], 0.5], [L[6][0], L[6][1], 0.5]);
+      for (let j = 0; j < n; j++) S.push([ax + (bx - ax) * j / n, az + (bz - az) * j / n, w]);
+    };
+    seg(L[0], L[1], 1); seg(L[1], L[2], 1);
+    seg(L[2], L[3], 0.6); seg(L[2], L[4], 0.6);
+    S.push([L[3][0], L[3][1], 0.6], [L[4][0], L[4][1], 0.6], [L[5][0], L[5][1], 0.5], [L[6][0], L[6][1], 0.5]);
     const px = 1 / k;
-    const blocked = (th, ox, oz) => {
+    // corps des victimes déjà posées au même niveau : on ne se couche pas dessus
+    const near = 0.3 * px, others = [];
+    for (const q of people.values()) {
+      if (q === p || !q.fitPts || !q.group.visible) continue;
+      if (Math.hypot(q.v.x - v.x, q.v.y - v.y) > 3.5 * px) continue;
+      others.push(...q.fitPts);
+    }
+    const body = (wx, wz, z0) => {
+      for (const [x, z, h] of others) if (Math.abs(h - z0) < 0.5 && Math.abs(x - wx) < near && Math.abs(z - wz) < near && Math.hypot(x - wx, z - wz) < near) return 1;
+      return 0;
+    };
+    const blocked = (th, ox, oz, pts) => {
       const c = Math.cos(th), sn = Math.sin(th);
       const X = v.x + ox * px, Y = v.y + oz * px;
       const z0 = nav.topZ(X + (L[2][0] * c + L[2][1] * sn) * px, Y + (-L[2][0] * sn + L[2][1] * c) * px);
@@ -585,6 +595,8 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       for (const [x, z, w] of S) {
         const wx = X + (x * c + z * sn) * px, wz = Y + (-x * sn + z * c) * px;
         if (nav.nodeAt(wx, wz, z0, 0.2) < 0) bad += w;
+        else if (others.length) bad += body(wx, wz, z0) * w;
+        pts?.push([wx, wz, z0]);
       }
       return bad;
     };
@@ -602,7 +614,8 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       }
     }
     p.fit = best;
-    p.fitBad = blocked(best.th, best.ox, best.oz);    // reste en travers d'un obstacle (0 : bien posé)
+    p.fitPts = [];
+    p.fitBad = blocked(best.th, best.ox, best.oz, p.fitPts);    // reste en travers d'un obstacle (0 : bien posé)
     p.boxClip = null;                              // zone cliquable à recalculer
   }
 
@@ -651,7 +664,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       pose.update(p, v, now, dt);                  // pose personnelle + petits mouvements, par-dessus l'animation
       // placement vérifié une fois la pose en place (et à chaque déplacement de la victime)
       const fitKey = still ? `${v.x | 0},${v.y | 0},${p.cur}` : null;
-      if (fitKey !== p.fitKey) { p.fitKey = fitKey; p.fitAt = fitKey ? now + 0.7 : null; if (!fitKey) p.fit = null; }
+      if (fitKey !== p.fitKey) { p.fitKey = fitKey; p.fitAt = fitKey ? now + 0.7 : null; if (!fitKey) { p.fit = null; p.fitPts = null; } }
       if (p.fitAt != null && now >= p.fitAt) { p.fitAt = null; fitVictim(p, v); }
       acc.update(p, v, now);                       // sac, masque et bouteille d'O2, couverture de survie
       bl.update(p, v, now, dt);                    // plaies, flaques, pansements, garrots

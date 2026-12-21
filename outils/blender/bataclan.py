@@ -475,11 +475,15 @@ def construire():
         x0 = F['x0'] + g * pas
         box(M['moquette'], x0, S['y0'], F['x1'], S['y1'], z, z + 0.42 if g < n_g - 1 else z + 0.42, uv=3)
         sols.append({'nom': f'balcon gradin {g + 1}', 'poly': rect(x0, S['y0'], x0 + pas, S['y1']), 'h': z + 0.42})
-        # rangée de fauteuils
-        for yy in np.arange(S['y0'] + 1.0, S['y1'] - 1.0, 0.55):
-            if 17.2 < yy < 19.8:
-                continue                                                                    # allée centrale
-            seat(M, x0 + pas * 0.62, yy, z + 0.42)
+        # fauteuils : un gradin sur deux (les autres restent dégagés), par blocs de
+        # cinq séparés par des allées, pour qu'on puisse y coucher une victime
+        if g % 2 == 0:
+            continue
+        for b0 in np.arange(S['y0'] + 1.2, S['y1'] - 1.0, 5 * 0.55 + 1.3):
+            for yy in b0 + np.arange(5) * 0.55:
+                if yy > S['y1'] - 1.0 or 17.0 < yy < 20.0:
+                    continue                                                                # allée centrale
+                seat(M, x0 + pas * 0.62, yy, z + 0.42)
     ga, gb = S['y0'] + GAL_D, S['y1'] - GAL_D           # garde-corps entre les galeries (on passe des galeries au fond)
     box(M['balcon'], F['x0'] - 0.15, ga, F['x0'], gb, BALCON - 0.5, BALCON + 1.0)
     box(M['dore'], F['x0'] - 0.2, ga, F['x0'] - 0.1, gb, BALCON + 0.92, BALCON + 1.02)
@@ -493,8 +497,10 @@ def construire():
         e0, e1 = (edge - 0.15, edge) if a < 15 else (edge, edge + 0.15)
         box(M['balcon'], G['x0'], e0, G['x1'], e1, BALCON - 0.5, BALCON + 1.0)
         box(M['dore'], G['x0'], e0 - 0.05, G['x1'], e1 + 0.05, BALCON + 0.92, BALCON + 1.02)
-        for xx in np.arange(G['x0'] + 0.6, G['x1'] - 0.3, 0.55):
-            seat(M, xx, (a + b) / 2 + (0.35 if a < 15 else -0.35), BALCON, rot=90 if a < 15 else -90)
+        for b0 in np.arange(G['x0'] + 0.8, G['x1'] - 0.5, 4 * 0.55 + 1.6):             # blocs de quatre, allées entre
+            for xx in b0 + np.arange(4) * 0.55:
+                if xx < G['x1'] - 0.3:
+                    seat(M, xx, (a + b) / 2 + (0.35 if a < 15 else -0.35), BALCON, rot=90 if a < 15 else -90)
         # appliques murales
         for xx in np.arange(G['x0'] + 2, G['x1'], 5):
             lum.append({'type': 'applique', 'x': float(xx), 'y': (a + 0.3) if a < 15 else (b - 0.3), 'h': BALCON + 1.8})

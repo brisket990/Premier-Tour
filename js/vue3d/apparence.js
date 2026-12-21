@@ -9,6 +9,8 @@
 //    haut change de teinte (zones colorées de la texture), le pantalon peut
 //    devenir noir, gris, beige ou kaki, les cheveux plus clairs ou plus foncés.
 
+import * as THREE from 'three';
+
 const H = Array.from({ length: 18 }, (_, i) => `h${i + 1}`);
 const F = Array.from({ length: 18 }, (_, i) => `f${i + 1}`);
 const LISTES = {
@@ -42,29 +44,59 @@ export function createCasting(mobile = false) {
   };
 }
 
-// ---------- couleurs : zones des textures de vêtements ----------
-// fractions de l'image depuis le haut : [x0, y0, x1, y1]
+// ---------- couleurs : haut et bas du vêtement ----------
+// Chaque morceau de tissu (île de la texture) est rangé « bas » s'il suit
+// surtout les jambes (pantalon, short), « haut » sinon (t-shirt, manches) : on
+// le lit dans le squelette, pas dans des rectangles de texture approximatifs
+// (qui coupaient un jean en deux couleurs).
+// haut : le haut peut changer de teinte ; bas : le pantalon peut changer de
+// couleur ; tout : toute la tenue change de teinte (robe)
 const ZONES = {
-  male_casualsuit01: { bas: [0, 0, 1, 1] },
-  male_casualsuit02: { haut: [[0, 0, 1, 0.42]], bas: [0, 0.42, 0.8, 1] },
-  male_casualsuit03: { haut: [[0.62, 0.2, 1, 0.6], [0, 0.55, 1, 1]], bas: [0, 0, 0.62, 0.55] },
-  male_casualsuit04: { haut: [[0, 0, 1, 0.42]], bas: [0, 0.42, 0.8, 1] },
-  male_casualsuit05: { bas: [0, 0.55, 0.62, 1] },
-  male_casualsuit06: { bas: [0, 0.42, 0.8, 1] },
-  female_casualsuit01: { haut: [[0, 0, 1, 0.47], [0.7, 0.55, 1, 0.92]], bas: [0, 0.47, 0.7, 1] },
-  female_casualsuit02: { haut: [[0, 0, 1, 0.47], [0.7, 0.55, 1, 0.92]], bas: [0, 0.47, 0.7, 1] },
-  female_sportsuit01: { haut: [[0, 0, 1, 0.47], [0.7, 0.55, 1, 0.92]] },
-  female_elegantsuit01: { haut: [[0, 0, 1, 1]] },
+  male_casualsuit01: { bas: true },
+  male_casualsuit02: { haut: true, bas: true },
+  male_casualsuit03: { haut: true, bas: true },
+  male_casualsuit04: { haut: true, bas: true },
+  male_casualsuit05: { haut: true, bas: true },
+  male_casualsuit06: { bas: true },
+  female_casualsuit01: { haut: true, bas: true },
+  female_casualsuit02: { haut: true, bas: true },
+  female_sportsuit01: { haut: true },
+  female_elegantsuit01: { tout: true },
 };
+const LEG = /^(thigh|calf|foot|ball)_/;
+
+/** Attribut aBas (1 : morceau de pantalon) calculé une fois par géométrie */
+function zoneBas(o) {
+  const g = o.geometry;
+  if (g.attributes.aBas) return;
+  const n = g.attributes.position.count, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+  const bones = o.skeleton?.bones ?? [];
+  const leg = bones.map((b) => LEG.test(b.name));
+  const parent = new Int32Array(n).map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const idx = g.index?.array;
+  if (idx) for (let t = 0; t < idx.length; t += 3) {
+    const a = find(idx[t]), b = find(idx[t + 1]), c = find(idx[t + 2]);
+    parent[b] = a; parent[find(c)] = find(a);
+  }
+  const sum = new Float32Array(n), cnt = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let w = 0;
+    if (si && sw) for (let k = 0; k < 4; k++) if (leg[si.getComponent(i, k)]) w += sw.getComponent(i, k);
+    const r = find(i); sum[r] += w; cnt[r]++;
+  }
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const r = find(i); out[i] = sum[r] / cnt[r] > 0.3 ? 1 : 0; }
+  g.setAttribute('aBas', new THREE.BufferAttribute(out, 1));
+}
+
 const BAS = [null, null, null, [0.05, 0.05, 0.055], [0.3, 0.3, 0.32], [0.52, 0.44, 0.31], [0.27, 0.29, 0.19], [0.09, 0.11, 0.2]];
-const NONE = [0, 0, -1, -1];
 
 const GLSL = /* glsl */`
-uniform float uHue;
-uniform vec4 uTop0, uTop1, uBot;
+uniform float uHue, uTout;
 uniform vec3 uBotTint;
 uniform float uBotMix;
-float inBox(vec2 p, vec4 b) { return step(b.x, p.x) * step(p.x, b.z) * step(b.y, p.y) * step(p.y, b.w); }
+varying float vBas;
 vec3 rgb2hsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
   vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -82,12 +114,11 @@ const PATCH = /* glsl */`
 #include <map_fragment>
 #ifdef USE_MAP
 {
-  vec2 q = vMapUv;
-  if (inBox(q, uTop0) + inBox(q, uTop1) > 0.0) {
+  if (vBas < 0.5 || uTout > 0.5) {
     vec3 h = rgb2hsv(diffuseColor.rgb);
     if (h.y > 0.28 && h.z > 0.03) { h.x = fract(h.x + uHue); diffuseColor.rgb = hsv2rgb(h); }
   }
-  if (inBox(q, uBot) > 0.0) {
+  if (vBas > 0.5 && uTout < 0.5) {
     float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
     diffuseColor.rgb = mix(diffuseColor.rgb, uBotTint * l * 2.4, uBotMix);
   }
@@ -97,15 +128,16 @@ const PATCH = /* glsl */`
 
 function tenueMat(src, zone, seed) {
   const m = src.clone();
-  const top = zone.haut ?? [];
   const bas = zone.bas ? BAS[Math.floor(hash(seed + 'b') * BAS.length)] : null;
   const U = {
-    uHue: { value: top.length && hash(seed + 'h') < 0.85 ? hash(seed + 'hh') : 0 },
-    uTop0: { value: top[0] ?? NONE }, uTop1: { value: top[1] ?? NONE },
-    uBot: { value: bas ? zone.bas : NONE }, uBotTint: { value: bas ?? [0, 0, 0] }, uBotMix: { value: bas ? 0.92 : 0 },
+    uHue: { value: (zone.haut || zone.tout) && hash(seed + 'h') < 0.85 ? hash(seed + 'hh') : 0 },
+    uTout: { value: zone.tout ? 1 : 0 },
+    uBotTint: { value: bas ?? [0, 0, 0] }, uBotMix: { value: bas ? 0.92 : 0 },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBas;\nvarying float vBas;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBas = aBas;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL).replace('#include <map_fragment>', PATCH);
   };
   m.customProgramCacheKey = () => 'tenue-variee';
@@ -117,7 +149,7 @@ export function varier(obj, seed) {
   obj.traverse((o) => {
     if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
     const key = Object.keys(ZONES).find((k) => o.name.includes(k) || o.material.name?.includes(k));
-    if (key) { o.material = tenueMat(o.material, ZONES[key], seed); return; }
+    if (key) { zoneBas(o); o.material = tenueMat(o.material, ZONES[key], seed); return; }
     if (/short0|bob0|braid|long0|ponytail|afro/i.test(o.name)) {
       o.material = o.material.clone();
       o.material.color.multiplyScalar(0.55 + hash(seed + 'c') * 0.7);    // plus foncés ou plus clairs

@@ -344,10 +344,76 @@ def downscale_images(limit=TEX):
             img.scale(max(1, int(img.size[0] * k)), max(1, int(img.size[1] * k)))
 
 
+def zone_masks(o, w, h):
+    """Masques « haut » et « bas » d'une texture de vêtement, tirés du maillage.
+
+    Chaque île UV (morceau de tissu) est rangée « bas » si ses sommets suivent
+    surtout les jambes (groupes thigh/calf/foot), « haut » sinon. Bien plus sûr
+    que des rectangles de texture, qui coupaient un jean en deux couleurs.
+    Renvoie (haut, bas) en tableaux booléens h × w (lignes de haut en bas), ou None.
+    """
+    import re
+    import numpy as np
+    me = o.data
+    if not me.uv_layers or not o.vertex_groups:
+        return None
+    leg = {g.index for g in o.vertex_groups if re.match(r'(thigh|calf|foot|ball)_', g.name)}
+    if not leg:
+        return None
+    legw = np.array([sum(g.weight for g in v.groups if g.group in leg) for v in me.vertices])
+    uv = me.uv_layers.active.data
+    npoly = len(me.polygons)
+    parent = list(range(npoly))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    seen = {}
+    for p in me.polygons:
+        for li in p.loop_indices:
+            key = (me.loops[li].vertex_index, round(uv[li].uv[0], 5), round(uv[li].uv[1], 5))
+            q = seen.setdefault(key, p.index)
+            if q != p.index:
+                a, b = find(q), find(p.index)
+                if a != b:
+                    parent[b] = a
+    tot, cnt = {}, {}
+    for p in me.polygons:
+        r = find(p.index)
+        tot[r] = tot.get(r, 0) + sum(legw[v] for v in p.vertices)
+        cnt[r] = cnt.get(r, 0) + len(p.vertices)
+    bas = np.zeros((h, w), bool)
+    haut = np.zeros((h, w), bool)
+    for p in me.polygons:
+        r = find(p.index)
+        m = bas if tot[r] / cnt[r] > 0.3 else haut
+        pts = [(uv[li].uv[0] * w, (1 - uv[li].uv[1]) * h) for li in p.loop_indices]
+        for k in range(1, len(pts) - 1):
+            (x0, y0), (x1, y1), (x2, y2) = pts[0], pts[k], pts[k + 1]
+            xa, xb = int(max(0, min(x0, x1, x2) - 2)), int(min(w, max(x0, x1, x2) + 3))
+            ya, yb = int(max(0, min(y0, y1, y2) - 2)), int(min(h, max(y0, y1, y2) + 3))
+            if xa >= xb or ya >= yb:
+                continue
+            yy, xx = np.mgrid[ya:yb, xa:xb] + 0.5
+            den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+            if abs(den) < 1e-9:
+                continue
+            l0 = ((y1 - y2) * (xx - x2) + (x2 - x1) * (yy - y2)) / den
+            l1 = ((y2 - y0) * (xx - x2) + (x0 - x2) * (yy - y2)) / den
+            e = 2.0 / max(abs(den), 1e-6) ** 0.5           # marge d'environ 2 pixels (couture)
+            m[ya:yb, xa:xb] |= (l0 >= -e) & (l1 >= -e) & (1 - l0 - l1 >= -e)
+    return haut, bas
+
+
 def recolor(meshes, rules):
     """Recolore une partie d'une texture de vêtement (zones bleues saturées dans un rectangle UV).
 
-    rules = [(nom_vêtement, (x0, y0, x1, y1) en fractions de l'image depuis le haut, (r, g, b))]
+    rules = [(nom_vêtement, (x0, y0, x1, y1) en fractions de l'image depuis le haut, (r, g, b)[, sat_min])]
+    Une règle avec sat_min vise le bas (pantalon), sans : le haut ; la zone vient
+    des îles UV du vêtement (zone_masks), le rectangle ne sert que s'il couvre
+    toute l'image (tenue entière) ou si le maillage n'a pas de groupes de jambes.
     La luminosité d'origine est gardée (plis, coutures), seule la teinte change.
     """
     import numpy as np
@@ -376,8 +442,11 @@ def recolor(meshes, rules):
                 hue = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) / 6
                 yy, xx = np.mgrid[0:h, 0:w]
                 x0, y0, x1, y1 = box
-                m = (sat > smin) & (hue > 0.5) & (hue < 0.72) & (mx > 0.06) & \
-                    (xx >= x0 * w) & (xx < x1 * w) & (yy >= y0 * h) & (yy < y1 * h)
+                zone = (xx >= x0 * w) & (xx < x1 * w) & (yy >= y0 * h) & (yy < y1 * h)
+                masks = None if tuple(box) == (0, 0, 1, 1) else zone_masks(o, w, h)
+                if masks is not None:
+                    zone = masks[1] if len(rule) > 3 else masks[0]
+                m = (sat > smin) & (hue > 0.5) & (hue < 0.72) & (mx > 0.06) & zone
                 if m.any():
                     vm = mx[m].mean()
                     im[m] = np.clip(np.array(rgb, np.float32)[None, :] * (mx[m] / vm)[:, None], 0, 1)
