@@ -23,6 +23,7 @@ import { posture } from '../figures.js';
 import { victimZ } from '../nav.js';
 import { createAccessoires } from './accessoires.js';
 import { createBlessures } from './blessures.js';
+import { createPosture, rythme } from './posture.js';
 import { createCasting, varier } from './apparence.js';
 
 const MODELES = 'modeles/persos/';
@@ -348,10 +349,31 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
         m.side = fine ? THREE.DoubleSide : THREE.FrontSide;
         m.clearcoat = 0;
         m.roughness = /body/.test(n) ? 0.62 : 0.88;
+        if (/\.body$|^body$/.test(n)) skin(m);
         if (/worksuit/.test(n) && id === 'smur') m.color.setScalar(0.7);   // blanc moins éblouissant sous la lampe
         m.needsUpdate = true;
       }
     });
+  }
+  // Peau : la lumière diffuse un peu sous la surface (ombres adoucies, plus
+  // rouges à la limite ombre/lumière) et un léger velouté rasant, au lieu du
+  // rendu plastique d'un matériau standard.
+  const SKIN_CHUNK = THREE.ShaderChunk.lights_physical_pars_fragment
+    .replace('vec3 irradiance = dotNL * directLight.color;',
+      'vec3 irradiance = dotNL * directLight.color;\n\tvec3 skinIrr = directLight.color * clamp( ( vec3( dot( geometryNormal, directLight.direction ) ) + vec3( 0.5, 0.22, 0.14 ) ) / vec3( 1.5, 1.22, 1.14 ), 0.0, 1.0 );')
+    .replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF', 'reflectedLight.directDiffuse += skinIrr * diffuseBRDF');
+  const skinOK = SKIN_CHUNK.includes('skinIrr * diffuseBRDF');
+  function skin(m) {
+    m.roughness = 0.56;
+    if (m.isMeshPhysicalMaterial) {
+      m.sheen = 0.35; m.sheenRoughness = 0.55; m.sheenColor.setRGB(0.55, 0.32, 0.28);
+      m.specularIntensity = 0.6;
+    }
+    if (!skinOK) return;
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', SKIN_CHUNK);
+    };
+    m.customProgramCacheKey = () => 'peau';
   }
   function instantiate(gltf) {
     fixMaterials(gltf, gltf.userData.id);
@@ -388,6 +410,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   const people = new Map();                      // id victime → personnage
   const acc = createAccessoires();
   const bl = createBlessures();
+  const pose = createPosture();                  // postures propres à chaque victime, gestes, agitation
   const modelFor = createCasting(mobile);         // un modèle par victime, le moins répété possible
   const box = new THREE.Box3(), hitPt = new THREE.Vector3();
 
@@ -619,11 +642,13 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
         play(p, clip);
         if (first) p.mixer.setTime(hash(v.id + clip) * 3);     // respirations désynchronisées
       }
-      // les morts ne respirent plus
+      // chacun respire à son rythme (plus vite s'il s'aggrave) ; les morts ne respirent plus
       const act = p.actions.get(p.cur);
-      if (act) act.timeScale = v.status === STATUS.DEAD ? 0 : 1;
+      if (act) act.timeScale = rythme(v);
       p.obj.rotation.y = p.yaw + (f ? f.th : 0);
+      pose.restore(p);
       p.mixer.update(dt);
+      pose.update(p, v, now, dt);                  // pose personnelle + petits mouvements, par-dessus l'animation
       // placement vérifié une fois la pose en place (et à chaque déplacement de la victime)
       const fitKey = still ? `${v.x | 0},${v.y | 0},${p.cur}` : null;
       if (fitKey !== p.fitKey) { p.fitKey = fitKey; p.fitAt = fitKey ? now + 0.7 : null; if (!fitKey) p.fit = null; }
