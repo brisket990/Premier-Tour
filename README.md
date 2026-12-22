@@ -73,6 +73,13 @@ De 15 à 150 victimes, tirées au hasard à chaque partie — ou rejouez exactem
 
 Les fiches et le tri attendu sont **chiffrés (AES-256)** : le jeu est public, mais les cas cliniques ne se lisent qu'avec le **code d'accès fourni par le formateur**. Sans code, les fiches restent illisibles.
 
+## 💻 Jouer sur son ordinateur, hors ligne
+
+Le jeu ne s'ouvre pas en double-cliquant sur `index.html` : le navigateur doit le recevoir d'un petit serveur local.
+
+- **Windows** : double-cliquez sur **`lancer.bat`**. Le jeu s'ouvre dans le navigateur, sans rien installer (le serveur `outils/serveur.ps1` utilise PowerShell, présent sur Windows). Laissez la fenêtre noire ouverte pendant la partie ; fermez-la pour arrêter.
+- **Mac, Linux, ou Windows avec Python** : dans le dossier du jeu, `python3 -m http.server 8000` (sous Windows : `py -m http.server 8000`), puis ouvrez http://localhost:8000/.
+
 ## 🛠️ Technique
 
 - 100 % navigateur : HTML, CSS, JavaScript (modules ES, Canvas, WebGL, Web Audio), aucune dépendance à installer.
