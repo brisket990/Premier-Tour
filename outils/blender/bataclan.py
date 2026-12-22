@@ -28,6 +28,7 @@ Produit :
 
 import bpy  # noqa: F401  (doit précéder les autres modules Blender)
 import bmesh
+from mathutils import Vector, Matrix
 import json
 import math
 import os
@@ -173,6 +174,28 @@ def tex_lettres(text, w, h, color, bg=(0, 0, 0), font_size=None, name='l.png'):
     return save(img, name)
 
 
+def tex_affiches():
+    """Quatre affiches de concert imaginaires (atlas 2 × 2)."""
+    S = 512
+    img = Image.new('RGB', (S, S))
+    d = ImageDraw.Draw(img)
+    big = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 46)
+    small = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 20)
+    rnd = random.Random(5)
+    designs = [((20, 20, 30), (230, 60, 40), 'LIVE', 'NUIT ROCK'), ((235, 200, 60), (30, 30, 30), 'ROCK', 'EN CONCERT'),
+               ((40, 90, 160), (240, 240, 230), 'TOUR', 'SOLD OUT'), ((120, 20, 60), (250, 170, 40), 'GIG', 'GUITARES')]
+    for k, (bg, fg, t1, t2) in enumerate(designs):
+        x0, y0 = (k % 2) * S // 2, (k // 2) * S // 2
+        d.rectangle([x0, y0, x0 + S // 2 - 1, y0 + S // 2 - 1], fill=bg)
+        for _ in range(6):
+            cx, cy, rr = x0 + rnd.randint(20, 236), y0 + rnd.randint(70, 200), rnd.randint(14, 60)
+            d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], outline=fg, width=4)
+        d.text((x0 + 128 - d.textlength(t1, font=big) / 2, y0 + 16), t1, fill=fg, font=big)
+        d.text((x0 + 128 - d.textlength(t2, font=small) / 2, y0 + 215), t2, fill=fg, font=small)
+        d.rectangle([x0 + 3, y0 + 3, x0 + S // 2 - 4, y0 + S // 2 - 4], outline=(235, 235, 230), width=5)
+    return save(img, 'affiches.png')
+
+
 # ---------------------------------------------------------------- matériaux
 def material(name, color=(0.8, 0.8, 0.8), rough=0.8, metal=0.0, tex=None, emit=None, strength=1.0):
     m = bpy.data.materials.new(name)
@@ -286,6 +309,142 @@ def blob(mat, x, y, z, r, seed=0):
     return ob
 
 
+# ---------------------------------------------------------------- formes arrondies
+#  Points en coordonnées du plan (x, y, z) ; convertis pour Blender dans loft().
+#  Les anneaux successifs sont reliés par des quads ; l'orientation est corrigée
+#  automatiquement (faces vers l'extérieur), y compris quand un repère est miroir.
+def _newell(ring):
+    nx = ny = nz = 0.0
+    for i in range(len(ring)):
+        x0, y0, z0 = ring[i]
+        x1, y1, z1 = ring[(i + 1) % len(ring)]
+        nx += (y0 - y1) * (z0 + z1)
+        ny += (z0 - z1) * (x0 + x1)
+        nz += (x0 - x1) * (y0 + y1)
+    return (nx, ny, nz)
+
+
+def loft(mat, rings, caps=(True, True), axis=None, cap_mat=None):
+    R = [[(p[0], -p[1], p[2]) for p in ring] for ring in rings]
+    if axis is None:
+        c0 = [sum(q[i] for q in R[0]) / len(R[0]) for i in range(3)]
+        c1 = [sum(q[i] for q in R[-1]) / len(R[-1]) for i in range(3)]
+        ax = (c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2])
+    else:
+        ax = (axis[0], -axis[1], axis[2])
+    nrm = _newell(R[0])
+    if nrm[0] * ax[0] + nrm[1] * ax[1] + nrm[2] * ax[2] < 0:
+        R = [list(reversed(r)) for r in R]
+    n = len(R[0])
+    for k in range(len(R) - 1):
+        A, Bn = R[k], R[k + 1]
+        for i in range(n):
+            j = (i + 1) % n
+            quad(mat, [A[i], A[j], Bn[j], Bn[i]], [(i / n * 2, k * 0.3), ((i + 1) / n * 2, k * 0.3), ((i + 1) / n * 2, (k + 1) * 0.3), (i / n * 2, (k + 1) * 0.3)])
+    cm = cap_mat or mat
+    if caps[0]:
+        r = list(reversed(R[0]))
+        quad(cm, r, [(q[0], q[1]) for q in r])
+    if caps[1]:
+        quad(cm, R[-1], [(q[0], q[1]) for q in R[-1]])
+
+
+def rr_pts(hx, hy, r, seg):
+    """Rectangle arrondi (demi-côtés hx, hy, rayon r), sens trigonométrique."""
+    r = max(0.004, min(r, hx - 1e-4, hy - 1e-4))
+    pts = []
+    for (cx, cy, a0) in [(hx - r, hy - r, 0), (-hx + r, hy - r, 90), (-hx + r, -hy + r, 180), (hx - r, -hy + r, 270)]:
+        for k in range(seg + 1):
+            a = math.radians(a0 + 90 * k / seg)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def rbox(mat, c, f, hx, hy, z0, z1, r=0.04, b=0.02, seg=3, tilt=0.0, bb=0.0, cap_mat=None):
+    """Pavé aux arêtes arrondies : centre c (plan), axe f (vecteur unitaire du plan, demi-longueur hx),
+    demi-largeur hy, arêtes verticales de rayon r, chanfrein arrondi b en haut (bb en bas),
+    tilt : décalage le long de f par mètre de hauteur (dossier incliné)."""
+    fx, fy = f
+    sx, sy = -fy, fx
+    if bb > 0:     # arrondi du bas : de (retrait bb, z0) à (0, z0 + bb)
+        prof = [(bb * (1 - math.sin(t)), z0 + bb * (1 - math.cos(t))) for t in np.linspace(0, math.pi / 2, seg + 1)]
+    else:
+        prof = [(0.0, z0)]
+    prof.append((0.0, z1 - b))
+    for k in range(1, seg + 1):
+        t = math.pi / 2 * k / seg
+        prof.append((b * (1 - math.cos(t)), z1 - b + b * math.sin(t)))
+    rings = []
+    for (ins, z) in prof:
+        ring = []
+        for (u, v) in rr_pts(hx - ins, hy - ins, r - ins, seg):
+            u += tilt * (z - z0)
+            ring.append((c[0] + u * fx + v * sx, c[1] + u * fy + v * sy, z))
+        rings.append(ring)
+    loft(mat, rings, axis=(0, 0, 1), cap_mat=cap_mat)
+
+
+def _perp(w):
+    w = Vector(w).normalized()
+    a = Vector((1, 0, 0)) if abs(w.x) < 0.9 else Vector((0, 1, 0))
+    u = w.cross(a).normalized()
+    return w, u, w.cross(u)
+
+
+def tube(mat, p0, p1, r, n=10, caps=True, r1=None, cap_mat=None):
+    """Cylindre (ou cône si r1) de p0 à p1, points du plan (x, y, z)."""
+    p0, p1 = Vector(p0), Vector(p1)
+    if (p1 - p0).length < 1e-5:
+        return
+    w, u, v = _perp(p1 - p0)
+    rings = []
+    for (p, rr) in [(p0, r), (p1, r if r1 is None else r1)]:
+        rings.append([tuple(p + rr * (math.cos(2 * math.pi * i / n) * u + math.sin(2 * math.pi * i / n) * v)) for i in range(n)])
+    loft(mat, rings, caps=(caps, caps), axis=tuple(p1 - p0), cap_mat=cap_mat)
+
+
+def sphere(mat, c, r, nu=12, nv=7, sz=1.0):
+    rings = []
+    for k in range(1, nv):
+        t = -math.pi / 2 + math.pi * k / nv
+        rings.append([(c[0] + r * math.cos(t) * math.cos(2 * math.pi * i / nu), c[1] + r * math.cos(t) * math.sin(2 * math.pi * i / nu),
+                       c[2] + r * sz * math.sin(t)) for i in range(nu)])
+    loft(mat, rings, axis=(0, 0, 1))
+
+
+def prism(mat, poly, o, U, V, W, cap_mat=None):
+    """Contour 2D (u, v) extrudé : point = o + u·U + v·V, épaisseur W (vecteurs du plan, en 3D)."""
+    o, U, V, W = Vector(o), Vector(U), Vector(V), Vector(W)
+    a = [tuple(o + float(u) * U + float(v) * V) for (u, v) in poly]
+    b = [tuple(Vector(q) + W) for q in a]
+    loft(mat, [a, b], axis=tuple(W), cap_mat=cap_mat)
+
+
+def rot_pts(pts, pivot, axis, ang):
+    m = Matrix.Rotation(ang, 3, Vector(axis).normalized())
+    pv = Vector(pivot)
+    return [tuple(m @ (Vector(q) - pv) + pv) for q in pts]
+
+
+def disque(mat, c, r, ep=0.006, incl=0.0, dir_incl=(1, 0), cloche=0.04):
+    """Cymbale : disque légèrement conique, incliné de incl rad vers dir_incl."""
+    n = 16
+    ring = lambda rr, z: [(c[0] + rr * math.cos(2 * math.pi * i / n), c[1] + rr * math.sin(2 * math.pi * i / n), c[2] + z) for i in range(n)]
+    rings = [ring(r, 0), ring(r, ep), ring(cloche, ep + 0.025)]
+    if incl:
+        ax = (-dir_incl[1], dir_incl[0], 0)
+        rings = [rot_pts(rg, c, ax, incl) for rg in rings]
+    loft(mat, rings, axis=None)
+
+
+def trepied(mat, x, y, z, h, r=0.25, rt=0.012):
+    """Pied (micro, cymbale) : trois jambes et un mât."""
+    for k in range(3):
+        a = 2 * math.pi * k / 3 + 0.4
+        tube(mat, (x, y, z + 0.28), (x + r * math.cos(a), y + r * math.sin(a), z + 0.005), rt, n=5, caps=False)
+    tube(mat, (x, y, z + 0.2), (x, y, z + h), rt * 1.4, n=6)
+
+
 # ---------------------------------------------------------------- construction
 def construire():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -334,6 +493,37 @@ def construire():
         bleu=material('gyro_bleu', (0.1, 0.3, 1.0), emit=(0.1, 0.3, 1.0), strength=8.0),
         ambre=material('feu_ambre', (1.0, 0.6, 0.1), emit=(1.0, 0.6, 0.1), strength=4.0),
         console=material('console', (0.06, 0.06, 0.07), rough=0.5, emit=(0.2, 0.5, 1.0), strength=0.15),
+        # habillage : fauteuils, instruments, objets
+        accoudoir=material('accoudoir', (0.09, 0.05, 0.04), rough=0.45),
+        futs=material('futs_batterie', (0.45, 0.03, 0.04), rough=0.25, metal=0.4),
+        peau=material('peau_batterie', (0.86, 0.84, 0.78), rough=0.6),
+        cymbale=material('cymbale', (0.72, 0.52, 0.22), rough=0.3, metal=0.95),
+        chrome=material('chrome', (0.8, 0.8, 0.82), rough=0.15, metal=1.0),
+        tolex=material('tolex', (0.025, 0.025, 0.028), rough=0.55),
+        toile_hp=material('toile_hp', (0.12, 0.1, 0.08), rough=0.95),
+        guitare_rouge=material('guitare_rouge', (0.5, 0.06, 0.03), rough=0.2, metal=0.1),
+        guitare_noire=material('guitare_noire', (0.02, 0.02, 0.025), rough=0.15),
+        guitare_bois=material('guitare_bois', (0.55, 0.3, 0.1), rough=0.3),
+        manche=material('manche', (0.75, 0.55, 0.3), rough=0.45),
+        cable=material('cable', (0.015, 0.015, 0.015), rough=0.6),
+        papier=material('papier', (0.9, 0.9, 0.86), rough=0.9),
+        eau=material('bouteille_eau', (0.55, 0.75, 0.9), rough=0.1),
+        gobelet=material('gobelet', (0.82, 0.82, 0.8), rough=0.4),
+        verre=material('verre_brun', (0.18, 0.08, 0.02), rough=0.1, metal=0.3),
+        tel=material('telephone', (0.02, 0.02, 0.03), rough=0.2, emit=(0.25, 0.4, 0.6), strength=0.25),
+        tissu_noir=material('tissu_noir', (0.03, 0.03, 0.035), rough=1.0),
+        tissu_jean=material('tissu_jean', (0.09, 0.14, 0.24), rough=1.0),
+        tissu_kaki=material('tissu_kaki', (0.2, 0.2, 0.12), rough=1.0),
+        tissu_rouge=material('tissu_rouge', (0.4, 0.05, 0.06), rough=1.0),
+        tissu_gris=material('tissu_gris', (0.3, 0.3, 0.32), rough=1.0),
+        cuir=material('cuir', (0.12, 0.06, 0.03), rough=0.6),
+        pedales=material('pedales', (0.1, 0.45, 0.2), rough=0.35, metal=0.3),
+        pedales2=material('pedales_orange', (0.85, 0.35, 0.05), rough=0.35, metal=0.3),
+        led=material('led_rouge', (1.0, 0.1, 0.05), emit=(1.0, 0.1, 0.05), strength=3.0),
+        fonte=material('fonte', (0.08, 0.05, 0.05), rough=0.5, metal=0.6),
+        affiches=material('affiches', tex=tex_affiches(), rough=0.7),
+        terre=material('terre', (0.12, 0.08, 0.05), rough=1.0),
+        pot=material('pot', (0.15, 0.15, 0.16), rough=0.6),
     )
     lum = []          # lumières pour le jeu (coordonnées du plan, mètres)
     sols = []         # sols surélevés (hauteur sous les pieds)
@@ -421,25 +611,16 @@ def construire():
     h = P['h']
     box(M['noir_sol'], 13.0, 16.4, 15.6, 20.6, h, h + 0.45)
     sols.append({'nom': 'praticable', 'poly': rect(13.0, 16.4, 15.6, 20.6), 'h': h + 0.45})
-    for yy in (16.9, 19.3):
-        cylinder(M['zinc'], 14.3, yy, 0.28, h + 0.45, h + 0.9)                              # fûts
-    cylinder(M['zinc'], 13.6, 18.5, 0.35, h + 0.45, h + 0.75)
-    for (ax, ay) in [(13.0, 12.5), (13.0, 23.2), (16.5, 12.2), (16.5, 24.0)]:          # amplis
-        box(M['hp'], ax, ay, ax + 0.8, ay + 1.4, h, h + 1.3)
-        box(M['grille'], ax + 0.79, ay + 0.1, ax + 0.82, ay + 1.3, h + 0.1, h + 1.2)
-    for yy in np.linspace(o0 + 1.2, o1 - 1.2, 5):                                       # retours
-        box(M['hp'], P['x1'] - 1.1, yy - 0.35, P['x1'] - 0.5, yy + 0.35, h, h + 0.4)
-    for yy in np.linspace(o0 + 2.5, o1 - 2.5, 4):                                       # pieds de micro
-        cylinder(M['metal'], P['x1'] - 1.8, yy, 0.025, h, h + 1.6, n=6)
+    # (batterie, amplis, retours, micros, guitares : habiller_scene)
     # PA (empilements de part et d'autre du cadre, dans la salle)
     for (a, b) in [(o0 - 1.5, o0 + 0.1), (o1 - 0.1, o1 + 1.5)]:
         box(M['hp'], P['x1'], a, P['x1'] + 1.3, b, 0, 2.6)
         box(M['grille'], P['x1'] + 1.29, a + 0.1, P['x1'] + 1.32, b - 0.1, 0.1, 2.5)
     # pont lumière (truss) au-dessus de la scène
     for xx in (13.0, 17.5):
-        box(M['alu'], xx - 0.15, o0 - 0.5, xx + 0.15, o1 + 0.5, 5.5, 5.8, sides=True)
-    for (a, b) in [(o0 - 0.5, o0 - 0.2), (o1 + 0.2, o1 + 0.5)]:
-        box(M['alu'], 12.85, a, 17.65, b, 5.5, 5.8)
+        truss(M['alu'], (xx, o0 - 0.5), (xx, o1 + 0.5), 5.5)
+    for yy in (o0 - 0.35, o1 + 0.35):
+        truss(M['alu'], (12.85, yy), (17.65, yy), 5.5)
     for k, yy in enumerate(np.linspace(o0 + 0.5, o1 - 0.5, 6)):
         lum.append({'type': 'scene', 'x': 17.5, 'y': float(yy), 'h': 5.4, 'cible': [15.0 + (k % 2), float(yy)]})
     # marches d'accès à la scène, dans le couloir photo (entre les retours)
@@ -461,7 +642,7 @@ def construire():
     for yy in (8.0, 14.0, 20.0):                                                         # loges : table, miroir, canapé
         box(M['bois'], 4.6, yy, 5.2, yy + 3.0, 0, 0.8)
         box(M['blanc'], 4.55, yy + 0.3, 4.6, yy + 2.7, 1.0, 1.9)
-        box(M['siege'], 6.8, yy + 3.0, 7.7, yy + 4.6, 0, 0.5)                             # (pas devant la porte)
+        canape(M, 7.25, yy + 3.8, (-1.0, 0.0))                                           # (pas devant la porte)
         lum.append({'type': 'chaud', 'x': 6.0, 'y': yy + 1.5, 'h': 2.6, 'i': 0.6})
     for k in range(5):                                                                    # flight-cases
         box(M['hp'], 9.0, 8.0 + k * 1.3, 10.6, 8.0 + k * 1.3 + 1.0, 0, 0.9)
@@ -522,9 +703,7 @@ def construire():
         box(M['bouteilles'], B['x0'] + 0.2, S['y1'] - 0.62, B['x1'] - 0.2, S['y1'] - 0.5, zz, zz + 0.3)
     for k in range(4):
         lum.append({'type': 'bar', 'x': B['x0'] + 1.2 + k * 2.1, 'y': B['y'] + 1.4, 'h': 2.4})
-    for k in range(7):                                                                    # tabourets renversés / debout
-        xx = B['x0'] + 0.6 + k * 1.15
-        cylinder(M['metal'], xx, B['y'] - 0.6, 0.18 if k % 3 else 0.2, 0, 0.75, n=8)
+    # (tabourets, tireuses, verres : habiller_bar)
 
     # ---- hall d'entrée (clair, rénové en 2016)
     H = FOYER
@@ -572,11 +751,19 @@ def construire():
     box(M['facade_rouge'], tx0, ty0, tx1, ty1, 2.4, 2.5)
     lum.append({'type': 'pma', 'x': 60.5, 'y': 27.5, 'h': 3.0})
 
+    habiller(M, lum)
+
     build_quads()
+    # ombrage lisse sur les formes arrondies, arêtes vives sur le reste (angle > 35°)
     for ob in bpy.context.scene.objects:
         if ob.type == 'MESH':
             for p in ob.data.polygons:
-                p.use_smooth = False
+                p.use_smooth = True
+            try:
+                ob.data.set_sharp_from_angle(angle=math.radians(35))
+            except AttributeError:
+                for p in ob.data.polygons:
+                    p.use_smooth = False
     return sols, lum
 
 
@@ -585,16 +772,391 @@ def rect(x0, y0, x1, y1):
 
 
 def seat(M, x, y, z, rot=0):
-    """Fauteuil de balcon (assise + dossier) orienté vers la scène (ouest) ou la salle."""
-    if rot == 0:
-        box(M['siege'], x - 0.25, y - 0.24, x + 0.2, y + 0.24, z, z + 0.45)
-        box(M['siege'], x + 0.2, y - 0.24, x + 0.3, y + 0.24, z, z + 0.78)
-    elif rot == 90:      # galerie nord : regarde vers le sud
-        box(M['siege'], x - 0.24, y - 0.2, x + 0.24, y + 0.25, z, z + 0.45)
-        box(M['siege'], x - 0.24, y - 0.3, x + 0.24, y - 0.2, z, z + 0.78)
-    else:                # galerie sud : regarde vers le nord
-        box(M['siege'], x - 0.24, y - 0.25, x + 0.24, y + 0.2, z, z + 0.45)
-        box(M['siege'], x - 0.24, y + 0.2, x + 0.24, y + 0.3, z, z + 0.78)
+    """Fauteuil de balcon (assise rembourrée, dossier incliné, flancs en bois aux bords arrondis),
+    orienté vers la scène (ouest, rot 0) ou vers la salle depuis les galeries (rot ±90)."""
+    f = {0: (-1.0, 0.0), 90: (0.0, 1.0)}.get(rot, (0.0, -1.0))
+    sx, sy = -f[1], f[0]
+    at = lambda u, v: (x + u * f[0] + v * sx, y + u * f[1] + v * sy)
+    rbox(M['siege'], at(0.02, 0), f, 0.2, 0.205, z + 0.34, z + 0.47, r=0.06, b=0.045, bb=0.02, seg=2)       # assise
+    rbox(M['siege'], at(-0.25, 0), f, 0.05, 0.215, z + 0.3, z + 0.86, r=0.05, b=0.05, seg=2, tilt=-0.16)    # dossier
+    for v in (-0.245, 0.245):                                                                              # flancs + accoudoirs
+        rbox(M['accoudoir'], at(-0.04, v), f, 0.25, 0.017, z, z + 0.6, r=0.015, b=0.012, seg=1)
+        rbox(M['accoudoir'], at(-0.02, v), f, 0.22, 0.03, z + 0.6, z + 0.65, r=0.03, b=0.02, seg=2)
+
+
+def face(mat, pts, hint, uvs=None):
+    """Face plane (points du plan), tournée du côté de hint."""
+    B = [(p[0], -p[1], p[2]) for p in pts]
+    uvs = uvs or [(q[0], q[1]) for q in B]
+    n = _newell(B)
+    if n[0] * hint[0] - n[1] * hint[1] + n[2] * hint[2] < 0:
+        B, uvs = list(reversed(B)), list(reversed(uvs))
+    quad(mat, B, uvs)
+
+
+def truss(mat, a, b, z):
+    """Pont triangulaire : deux membrures basses, une haute, diagonales en zigzag."""
+    a, b = Vector((a[0], a[1], 0)), Vector((b[0], b[1], 0))
+    d = (b - a).normalized()
+    s = Vector((-d.y, d.x, 0)) * 0.16
+    up = Vector((0, 0, 0.3))
+    z0 = Vector((0, 0, z))
+    ch = [a + s + z0, a - s + z0, a + up + z0]
+    L = (b - a).length
+    for c0 in ch:
+        tube(mat, tuple(c0), tuple(c0 + (b - a)), 0.025, n=6, caps=False)
+    n = max(1, int(L / 0.5))
+    for i in range(n):
+        p0, p1 = a + d * (L * i / n), a + d * (L * (i + 1) / n)
+        for (u, v) in [(s, up), (-s, up), (s, -s)]:
+            tube(mat, tuple(p0 + u + z0), tuple(p1 + v + z0), 0.011, n=4, caps=False)
+
+
+def courbe(a, b, rnd, n=9, amp=0.35):
+    """Câble posé au sol : ligne de a à b qui ondule un peu."""
+    ax, ay = a
+    bx, by = b
+    L = math.hypot(bx - ax, by - ay) or 1
+    px, py = -(by - ay) / L, (bx - ax) / L
+    ph = rnd.uniform(0, 6)
+    return [(ax + (bx - ax) * t + px * amp * math.sin(ph + t * 5) * math.sin(math.pi * t),
+             ay + (by - ay) * t + py * amp * math.sin(ph + t * 5) * math.sin(math.pi * t)) for t in np.linspace(0, 1, n)]
+
+
+def cable(mat, pts, z, r=0.009):
+    for (a, b) in zip(pts, pts[1:]):
+        tube(mat, (a[0], a[1], z), (b[0], b[1], z), r, n=4, caps=False)
+
+
+def canape(M, cx, cy, f):
+    """Canapé de loge (assise, dossier, accoudoirs arrondis), tourné vers f."""
+    sx, sy = -f[1], f[0]
+    at = lambda u, v: (cx + u * f[0] + v * sx, cy + u * f[1] + v * sy)
+    rbox(M['siege'], at(0.05, 0), f, 0.38, 0.72, 0, 0.42, r=0.08, b=0.07, bb=0.02)
+    rbox(M['siege'], at(-0.33, 0), f, 0.1, 0.78, 0.25, 0.86, r=0.08, b=0.08, tilt=-0.12)
+    for v in (-0.74, 0.74):
+        rbox(M['siege'], at(0.0, v), f, 0.43, 0.08, 0, 0.62, r=0.07, b=0.07)
+
+
+def guitare(M, x, y, z, corps, lean=0.26, longueur=1.0):
+    """Guitare posée sur son stand, face au public (est), manche penché vers l'arrière."""
+    U = Vector((-math.sin(lean), 0, math.cos(lean)))
+    V = Vector((0, 1, 0))
+    W = U.cross(V) * 0.045                          # épaisseur, vers l'arrière
+    o = Vector((x, y, z + 0.13))
+
+    def larg(u):
+        w = 0.0
+        if abs(u - 0.13) < 0.14:
+            w = max(w, 0.19 * math.sqrt(1 - ((u - 0.13) / 0.14) ** 2))
+        if abs(u - 0.34) < 0.12:
+            w = max(w, 0.15 * math.sqrt(1 - ((u - 0.34) / 0.12) ** 2))
+        if 0.12 < u < 0.38:
+            w = max(w, 0.12)
+        return w
+    us = [float(u) for u in np.linspace(0.003, 0.457, 24) if larg(u) > 0.012]
+    poly = [(u, larg(u)) for u in us] + [(u, -larg(u)) for u in reversed(us)]
+    prism(corps, poly, o, U, V, W)
+    prism(M['blanc'], [(0.04, -0.16), (0.27, -0.16), (0.3, 0.02), (0.06, 0.05)], o - W * 0.08, U, V, W * 0.08)   # plaque
+    for uu in (0.1, 0.18):                                                                                      # micros
+        prism(M['noir'], [(uu, -0.04), (uu + 0.035, -0.04), (uu + 0.035, 0.04), (uu, 0.04)], o - W * 0.14, U, V, W * 0.14)
+    L = 0.42 + 0.6 * longueur
+    prism(M['manche'], [(0.42, -0.022), (L, -0.02), (L, 0.02), (0.42, 0.022)], o + W * 0.2, U, V, W * 0.5)
+    prism(M['manche'], [(L, -0.03), (L + 0.17, -0.045), (L + 0.18, 0.02), (L, 0.03)], o + W * 0.3, U, V, W * 0.35)
+    # stand : deux pieds avant, berceau, montant arrière jusqu'au manche
+    for v in (-0.15, 0.15):
+        tube(M['metal'], (x + 0.12, y + v, z), (x + 0.01, y + v * 0.8, z + 0.13), 0.01, n=5)
+    tube(M['metal'], (x + 0.01, y - 0.13, z + 0.13), (x + 0.01, y + 0.13, z + 0.13), 0.012, n=5)
+    top = o + U * (0.42 + 0.3 * longueur) + W * 1.6
+    tube(M['metal'], (x - 0.28, y, z), tuple(top), 0.01, n=5)
+
+
+def ampli(M, x, y, z, etages=2, f=(1.0, 0.0), large=0.38, haut=0.75):
+    """Empilement guitare : baffles grillagés + tête (lumière rouge allumée)."""
+    sx, sy = -f[1], f[0]
+    at = lambda u, v: (x + u * f[0] + v * sx, y + u * f[1] + v * sy)
+    for k in range(etages):
+        z0 = z + k * haut
+        rbox(M['tolex'], at(0, 0), f, 0.18, large, z0, z0 + haut, r=0.03, b=0.02, seg=2)
+        rbox(M['toile_hp'], at(0.177, 0), f, 0.008, large - 0.04, z0 + 0.05, z0 + haut - 0.05, r=0.02, b=0.004, seg=1)
+        rbox(M['dore'], at(0.186, large - 0.12), f, 0.003, 0.06, z0 + haut - 0.12, z0 + haut - 0.09, r=0.005, b=0.002, seg=1)
+    zt = z + etages * haut
+    rbox(M['tolex'], at(-0.02, 0), f, 0.15, large, zt, zt + 0.26, r=0.03, b=0.02, seg=2)
+    rbox(M['dore'], at(0.13, 0), f, 0.004, large - 0.04, zt + 0.06, zt + 0.18, r=0.01, b=0.003, seg=1)
+    for k in range(6):
+        p = at(0.14, -large + 0.12 + k * 0.1)
+        tube(M['noir'], (p[0], p[1], zt + 0.12), (p[0] + 0.03 * f[0], p[1] + 0.03 * f[1], zt + 0.12), 0.012, n=6)
+    p = at(0.14, large - 0.08)
+    sphere(M['led'], (p[0], p[1], zt + 0.12), 0.012, nu=6, nv=4)
+    return zt + 0.26
+
+
+def micro(M, x, y, z, dirx=1.0, girafe=True, haut=1.45):
+    trepied(M['metal'], x, y, z, 1.0 if girafe else haut)
+    if girafe:
+        a = (x, y, z + 1.0)
+        e = (x + 0.38 * dirx, y, z + haut)
+        tube(M['metal'], a, e, 0.009, n=5)
+    else:
+        e = (x, y, z + haut)
+    m1 = (e[0] + 0.1 * dirx, e[1], e[2] - 0.03)
+    tube(M['noir'], e, m1, 0.017, r1=0.023, n=8)
+    sphere(M['grille'], (m1[0] + 0.02 * dirx, m1[1], m1[2] - 0.005), 0.028, nu=8, nv=5)
+
+
+def habiller_scene(M):
+    P = SCENE
+    h = P['h']
+    R = h + 0.45                                      # dessus du praticable batterie
+    o0, o1 = P['ouv']
+    X1 = P['x1']
+    rnd = random.Random(23)
+    # --- batterie (face au public)
+    tube(M['tolex'], (13.75, 18.5, R + 0.47), (13.75, 18.5, R + 0.55), 0.17, n=14)            # tabouret
+    trepied(M['chrome'], 13.75, 18.5, R, 0.47, r=0.2)
+    tube(M['futs'], (14.55, 18.5, R + 0.29), (14.95, 18.5, R + 0.29), 0.28, n=22, cap_mat=M['peau'])   # grosse caisse
+    for v in (-0.2, 0.2):
+        tube(M['chrome'], (14.9, 18.5 + v, R + 0.15), (15.05, 18.5 + v * 1.5, R + 0.005), 0.008, n=4)
+    rbox(M['metal'], (14.42, 18.5), (1, 0), 0.12, 0.05, R, R + 0.05, r=0.01, b=0.01, seg=1)            # pédale
+    tube(M['futs'], (14.2, 18.0, R + 0.58), (14.2, 18.0, R + 0.72), 0.18, n=18, cap_mat=M['peau'])     # caisse claire
+    trepied(M['chrome'], 14.2, 18.0, R, 0.58, r=0.2)
+    ax = Vector((-math.sin(0.35), 0, math.cos(0.35)))
+    for yy in (18.27, 18.73):                                                                          # toms
+        c = Vector((14.64, yy, R + 0.76))
+        tube(M['futs'], tuple(c - ax * 0.08), tuple(c + ax * 0.08), 0.13, n=16, cap_mat=M['peau'])
+        tube(M['chrome'], (14.75, 18.5, R + 0.57), tuple(c - ax * 0.08), 0.012, n=4)
+    tube(M['futs'], (14.2, 19.1, R + 0.15), (14.2, 19.1, R + 0.56), 0.2, n=18, cap_mat=M['peau'])      # tom basse
+    for k in range(3):
+        a = 2 * math.pi * k / 3 + 0.5
+        tube(M['chrome'], (14.2 + 0.21 * math.cos(a), 19.1 + 0.21 * math.sin(a), R + 0.4),
+             (14.2 + 0.26 * math.cos(a), 19.1 + 0.26 * math.sin(a), R + 0.005), 0.008, n=4)
+    trepied(M['chrome'], 14.2, 17.42, R, 0.95, r=0.2)                                                  # charleston
+    disque(M['cymbale'], (14.2, 17.42, R + 0.9), 0.18)
+    disque(M['cymbale'], (14.2, 17.42, R + 0.935), 0.18)
+    for (cx, cy, hh, rr, inc, d) in [(14.95, 17.72, 1.25, 0.22, 0.28, (-1, 0.3)), (14.6, 19.6, 1.05, 0.27, 0.2, (-1, -0.4)),
+                                     (14.98, 19.28, 1.32, 0.2, 0.32, (-1, -0.2))]:                    # crash, ride
+        trepied(M['chrome'], cx, cy, R, hh, r=0.24)
+        dn = math.hypot(*d)
+        disque(M['cymbale'], (cx, cy, R + hh), rr, incl=inc, dir_incl=(d[0] / dn, d[1] / dn))
+    for k in range(2):                                                                                 # baguettes
+        tube(M['manche'], (14.1, 18.95 + k * 0.05, R + 0.575), (14.32, 19.3 + k * 0.03, R + 0.575), 0.007, n=5)
+    # --- amplis guitare et basse, clavier
+    za = ampli(M, 12.75, 13.0, h)
+    rbox(M['blanc'], (12.75, 13.1), (0.98, 0.2), 0.14, 0.11, za, za + 0.02, r=0.04, b=0.01, seg=1)      # serviette
+    ampli(M, 12.75, 24.0, h)
+    ampli(M, 12.75, 15.0, h, etages=1, large=0.33, haut=1.15)                                          # basse
+    ampli(M, 16.05, 25.05, h, etages=1, large=0.3, haut=0.5)                                           # combo clavier
+    for xx in (16.33, 16.57):                                                                          # stand en X
+        tube(M['metal'], (xx, 22.95, h), (xx, 24.05, h + 0.76), 0.014, n=5)
+        tube(M['metal'], (xx, 24.05, h), (xx, 22.95, h + 0.76), 0.014, n=5)
+    rbox(M['tolex'], (16.45, 23.5), (1, 0), 0.17, 0.62, h + 0.76, h + 0.88, r=0.02, b=0.015, seg=2)
+    rbox(M['blanc'], (16.54, 23.5), (1, 0), 0.07, 0.57, h + 0.88, h + 0.893, r=0.004, b=0.003, seg=1)
+    for k in range(40):
+        if k % 7 in (2, 6):
+            continue
+        yk = 22.95 + k * 0.0275
+        box(M['noir'], 16.49, yk, 16.54, yk + 0.013, h + 0.893, h + 0.91)
+    # --- guitares sur leurs stands
+    guitare(M, 13.75, 12.25, h, M['guitare_rouge'])
+    guitare(M, 13.75, 24.75, h, M['guitare_noire'])
+    guitare(M, 13.65, 15.95, h, M['guitare_bois'], lean=0.3, longueur=1.25)
+    # --- micros (un pied renversé)
+    micro(M, 18.0, 14.3, h)
+    micro(M, 18.25, 18.5, h, girafe=False, haut=1.55)
+    micro(M, 18.0, 22.7, h)
+    micro(M, 15.3, 18.0, R, dirx=-1.0, haut=1.2)
+    tube(M['metal'], (17.3, 20.2, h + 0.03), (18.25, 21.3, h + 0.03), 0.012, n=5)
+    for k in range(3):
+        a = k * 2.1
+        tube(M['metal'], (17.3, 20.2, h + 0.03), (17.3 + 0.26 * math.cos(a), 20.2 + 0.26 * math.sin(a), h + 0.12), 0.01, n=4)
+    tube(M['noir'], (18.25, 21.3, h + 0.03), (18.37, 21.42, h + 0.04), 0.02, n=8)
+    # --- retours (wedges) au nez de scène, face aux musiciens
+    for yy in np.linspace(o0 + 1.2, o1 - 1.2, 5):
+        x0 = X1 - 1.1
+        prism(M['hp'], [(0, 0), (0.6, 0), (0.6, 0.42), (0.45, 0.42), (0, 0.13)], (x0, yy - 0.35, h), (1, 0, 0), (0, 0, 1), (0, 0.7, 0))
+        face(M['grille'], [(x0 + 0.03, yy - 0.3, h + 0.155), (x0 + 0.43, yy - 0.3, h + 0.425), (x0 + 0.43, yy + 0.3, h + 0.425),
+                           (x0 + 0.03, yy + 0.3, h + 0.155)], (-0.55, 0, 0.83))
+        ang = rnd.uniform(-0.3, 0.3)                                                                   # set-list scotchée
+        cx, cy = x0 - 0.3, yy + rnd.uniform(-0.2, 0.2)
+        ca, sa = math.cos(ang), math.sin(ang)
+        pts = [(cx + u * ca - v * sa, cy + u * sa + v * ca, h + 0.004) for (u, v) in [(-0.11, -0.15), (0.11, -0.15), (0.11, 0.15), (-0.11, 0.15)]]
+        face(M['papier'], pts, (0, 0, 1))
+    # --- pédaliers
+    for (px, py) in [(17.55, 14.3), (17.55, 22.7)]:
+        rbox(M['tolex'], (px, py), (1, 0), 0.16, 0.32, h, h + 0.05, r=0.02, b=0.01, seg=1)
+        for k, mat in enumerate([M['pedales'], M['pedales2'], M['guitare_rouge'], M['blanc']]):
+            rbox(mat, (px, py - 0.22 + k * 0.145), (1, 0), 0.065, 0.05, h + 0.05, h + 0.1, r=0.012, b=0.008, seg=1)
+    # --- bouteilles d'eau
+    for (bx, by, bz) in [(18.35, 15.3, h), (18.4, 21.8, h), (14.0, 17.75, R), (12.85, 23.4, h + 1.76), (17.9, 18.9, h)]:
+        tube(M['eau'], (bx, by, bz), (bx, by, bz + 0.2), 0.034, n=8)
+        tube(M['blanc'], (bx, by, bz + 0.2), (bx, by, bz + 0.235), 0.016, n=6)
+    tube(M['eau'], (16.8, 19.6, h + 0.035), (16.95, 19.75, h + 0.035), 0.034, n=8)
+    # --- câbles
+    for (a, b) in [((12.95, 13.0), (17.45, 14.3)), ((12.95, 24.0), (17.45, 22.7)), ((12.95, 15.0), (16.9, 16.0)),
+                   ((16.2, 25.0), (16.45, 23.7)), ((18.0, 14.3), (12.2, 11.8)), ((18.0, 22.7), (12.2, 25.2)),
+                   ((18.25, 18.5), (15.8, 21.0)), ((18.5, 16.2), (12.0, 11.9))]:
+        cable(M['cable'], courbe(a, b, rnd), h + 0.012)
+    # --- lyres au lointain, projecteurs sur les ponts
+    for yy in (12.6, 15.6, 21.4, 24.4):
+        rbox(M['tolex'], (11.98, yy), (1, 0), 0.18, 0.18, h, h + 0.14, r=0.03, b=0.02, seg=2)
+        for v in (-0.17, 0.17):
+            rbox(M['tolex'], (11.98, yy + v), (1, 0), 0.05, 0.02, h + 0.14, h + 0.46, r=0.015, b=0.01, seg=1)
+        sphere(M['tolex'], (11.98, yy, h + 0.38), 0.15, nu=12, nv=7, sz=1.1)
+        tube(M['vitre'], (12.06, yy, h + 0.44), (12.1, yy, h + 0.48), 0.08, n=12)
+    for (tx, d) in [(13.0, 1.0), (17.5, -1.0)]:
+        for yy in np.arange(o0 + 0.6, o1 - 0.4, 1.4):
+            tube(M['metal'], (tx, yy, 5.5), (tx, yy, 5.38), 0.015, n=4)
+            tube(M['tolex'], (tx, yy, 5.38), (tx + 0.12 * d, yy, 5.08), 0.1, n=12, cap_mat=M['vitre'])
+    # --- flight-cases en coulisses de scène
+    for (cx, cy, k) in [(12.0, 8.2, 2), (13.3, 8.2, 1), (15.8, 8.4, 1), (12.1, 28.8, 2), (14.9, 29.0, 1), (17.6, 28.9, 1)]:
+        for j in range(k):
+            z0 = h + j * 0.7
+            rbox(M['tolex'], (cx, cy), (1, 0), 0.5, 0.32, z0, z0 + 0.68, r=0.02, b=0.015, seg=2)
+            for zz in (z0 + 0.01, z0 + 0.64):
+                rbox(M['alu'], (cx, cy), (1, 0), 0.505, 0.325, zz, zz + 0.03, r=0.022, b=0.006, seg=1)
+
+
+def habiller_salle(M):
+    """Fosse : ce que le public a laissé en fuyant (gobelets, vestes, sacs, chaussures, téléphones),
+    colonnes en fonte sous les galeries."""
+    rnd = random.Random(41)
+
+    def place():
+        while True:
+            x, y = rnd.uniform(22.6, 35.2), rnd.uniform(7.6, 29.4)
+            if x > 30.0 and y > 25.9:
+                continue                                  # bar
+            return x, y
+
+    def dirr():
+        a = rnd.uniform(0, 2 * math.pi)
+        return (math.cos(a), math.sin(a))
+    z = 0.02
+    for k in range(30):                                   # gobelets renversés ou debout
+        x, y = place()
+        d = dirr()
+        if rnd.random() < 0.25:
+            tube(M['gobelet'], (x, y, z), (x, y, z + 0.11), 0.03, r1=0.04, n=10)
+        else:
+            tube(M['gobelet'], (x, y, z + 0.035), (x + 0.11 * d[0], y + 0.11 * d[1], z + 0.04), 0.03, r1=0.04, n=10)
+    for k in range(10):                                   # gobelets écrasés
+        x, y = place()
+        rbox(M['gobelet'], (x, y), dirr(), 0.05, 0.035, z, z + 0.015, r=0.02, b=0.005, seg=1)
+    tissus = [M['tissu_noir'], M['tissu_jean'], M['tissu_kaki'], M['tissu_gris'], M['cuir']]
+    for k in range(8):                                    # vestes
+        x, y = place()
+        d = dirr()
+        m = rnd.choice(tissus)
+        rbox(m, (x, y), d, 0.3, 0.22, z, z + 0.05, r=0.09, b=0.03, seg=2)
+        sx, sy = -d[1], d[0]
+        for sg in (-1, 1):
+            sh = (x + 0.2 * d[0] + sg * 0.2 * sx, y + 0.2 * d[1] + sg * 0.2 * sy)
+            a = math.atan2(sy * sg, sx * sg) + rnd.uniform(-1.2, 0.6)
+            e = (sh[0] + 0.38 * math.cos(a), sh[1] + 0.38 * math.sin(a))
+            tube(m, (sh[0], sh[1], z + 0.035), (e[0], e[1], z + 0.035), 0.045, n=7)
+    for k in range(3):                                    # écharpes
+        x, y = place()
+        rbox(rnd.choice([M['tissu_rouge'], M['tissu_gris']]), (x, y), dirr(), 0.45, 0.08, z, z + 0.025, r=0.04, b=0.01, seg=2)
+    for k in range(6):                                    # sacs
+        x, y = place()
+        d = dirr()
+        m = rnd.choice([M['cuir'], M['tissu_noir'], M['tissu_kaki']])
+        rbox(m, (x, y), d, 0.17, 0.12, z, z + 0.1, r=0.05, b=0.035, seg=2)
+        pts = [(x + 0.17 * d[0] + rnd.uniform(-0.1, 0.1), y + 0.17 * d[1] + rnd.uniform(-0.1, 0.1))]
+        for j in range(4):
+            q = pts[-1]
+            pts.append((q[0] + rnd.uniform(-0.18, 0.18), q[1] + rnd.uniform(-0.18, 0.18)))
+        cable(m, pts, z + 0.008, r=0.008)
+    for k in range(8):                                    # chaussures perdues
+        x, y = place()
+        rbox(rnd.choice([M['tissu_noir'], M['blanc'], M['cuir']]), (x, y), dirr(), 0.14, 0.05, z, z + 0.09, r=0.045, b=0.04, bb=0.008, seg=2)
+    for k in range(7):                                    # téléphones
+        x, y = place()
+        rbox(M['tel'], (x, y), dirr(), 0.075, 0.037, z, z + 0.01, r=0.01, b=0.003, seg=1)
+    for k in range(6):                                    # bouteilles de bière
+        x, y = place()
+        d = dirr()
+        tube(M['verre'], (x, y, z + 0.032), (x + 0.16 * d[0], y + 0.16 * d[1], z + 0.032), 0.032, n=8)
+        tube(M['verre'], (x + 0.16 * d[0], y + 0.16 * d[1], z + 0.032), (x + 0.24 * d[0], y + 0.24 * d[1], z + 0.032), 0.013, n=6)
+    # colonnes en fonte sous les galeries et le balcon du fond
+    G = GALERIES
+    cols = [(x, y, BALCON - 0.35) for x in (26.5, 30.0, 33.5, 37.0) for y in (SALLE['y0'] + GAL_D - 0.18, SALLE['y1'] - GAL_D + 0.18)]
+    cols += [(FOND['x0'] + 0.18, y, BALCON) for y in (10.0, 15.6, 21.4, 27.0)]
+    for (x, y, top) in cols:
+        rbox(M['fonte'], (x, y), (1, 0), 0.16, 0.16, 0, 0.28, r=0.04, b=0.03, seg=2)
+        tube(M['fonte'], (x, y, 0.28), (x, y, top - 0.25), 0.085, n=12)
+        tube(M['dore'], (x, y, top - 0.25), (x, y, top), 0.09, r1=0.19, n=12)
+
+
+def habiller_bar(M):
+    B = BAR
+    S = SALLE
+    rnd = random.Random(31)
+    for xx in (32.0, 34.6, 37.2):                         # tireuses
+        tube(M['chrome'], (xx, 26.95, 1.12), (xx, 26.95, 1.45), 0.035, n=10)
+        tube(M['chrome'], (xx - 0.22, 26.95, 1.45), (xx + 0.22, 26.95, 1.45), 0.03, n=8)
+        for o in (-0.15, 0.0, 0.15):
+            tube(M['noir'], (xx + o, 26.93, 1.45), (xx + o, 26.9, 1.62), 0.013, n=6)
+        rbox(M['zinc'], (xx, 26.82), (1, 0), 0.25, 0.08, 1.12, 1.14, r=0.02, b=0.005, seg=1)
+    for k in range(16):                                   # verres sur le comptoir
+        xx, yy = rnd.uniform(B['x0'] + 0.2, B['x1'] - 0.2), rnd.uniform(26.7, 27.2)
+        if rnd.random() < 0.7:
+            tube(M['gobelet'], (xx, yy, 1.12), (xx, yy, 1.24), 0.035, r1=0.042, n=10)
+        else:
+            a = rnd.uniform(0, 6.28)
+            tube(M['gobelet'], (xx, yy, 1.16), (xx + 0.12 * math.cos(a), yy + 0.12 * math.sin(a), 1.16), 0.035, r1=0.042, n=10)
+    rbox(M['tolex'], (38.5, 26.95), (1, 0), 0.2, 0.15, 1.12, 1.3, r=0.02, b=0.015, seg=2)            # caisse
+    yb = S['y1'] - 0.7
+    for zz in (1.2, 1.6, 2.0):                            # bouteilles sur l'arrière-bar
+        for k, xx in enumerate(np.arange(B['x0'] + 0.3, B['x1'] - 0.3, 0.13)):
+            m = [M['verre'], M['eau'], M['vert'], M['verre']][k % 4]
+            hh = 0.2 + 0.08 * ((k * 7) % 3) / 2
+            tube(m, (xx, yb, zz), (xx, yb, zz + hh), 0.033, n=8)
+            tube(m, (xx, yb, zz + hh), (xx, yb, zz + hh + 0.07), 0.012, n=6)
+    for k in range(7):                                    # tabourets (deux renversés)
+        xx, yy = B['x0'] + 0.6 + k * 1.15, B['y'] - 0.55
+        if k in (2, 5):
+            a = rnd.uniform(0, 6.28)
+            d = (math.cos(a), math.sin(a))
+            p0, p1 = (xx, yy, 0.2), (xx + 0.72 * d[0], yy + 0.72 * d[1], 0.2)
+            tube(M['chrome'], p0, p1, 0.025, n=6)
+            tube(M['chrome'], (xx - 0.01 * d[0], yy - 0.01 * d[1], 0.2), (xx + 0.01 * d[0], yy + 0.01 * d[1], 0.2), 0.2, n=14)
+            tube(M['tolex'], p1, (p1[0] + 0.06 * d[0], p1[1] + 0.06 * d[1], 0.2), 0.18, n=14)
+        else:
+            tube(M['chrome'], (xx, yy, 0.02), (xx, yy, 0.04), 0.2, n=14)
+            tube(M['chrome'], (xx, yy, 0.04), (xx, yy, 0.72), 0.025, n=6)
+            tube(M['tolex'], (xx, yy, 0.72), (xx, yy, 0.79), 0.18, n=14)
+
+
+def habiller_hall(M):
+    H = FOYER
+    # affiches de concert sur les murs du hall
+    cells = [(0.0, 0.5), (0.5, 0.5), (0.0, 0.0), (0.5, 0.0)]
+    k = 0
+    for (yf, sgn) in [(H['y0'] - 0.1 + 0.11, 1), (H['y1'] + 0.1 - 0.11, -1)]:
+        for cx in (46.8, 48.2, 49.6):
+            u0, v0 = cells[k % 4]
+            k += 1
+            xl, xr = (cx - 0.32, cx + 0.32) if sgn > 0 else (cx + 0.32, cx - 0.32)
+            face(M['affiches'], [(xl, yf, 1.35), (xr, yf, 1.35), (xr, yf, 2.25), (xl, yf, 2.25)], (0, sgn, 0),
+                 uvs=[(u0, v0), (u0 + 0.5, v0), (u0 + 0.5, v0 + 0.5), (u0, v0 + 0.5)])
+    # stand de produits dérivés : piles de t-shirts
+    for j, m in enumerate([M['tissu_noir'], M['tissu_rouge'], M['tissu_gris'], M['blanc']]):
+        rbox(m, (48.85 + j * 0.45, 22.9), (1, 0), 0.17, 0.14, 1.05, 1.05 + 0.04 * (3 + j % 2), r=0.03, b=0.012, seg=2)
+    # plantes et banquette
+    for (px, py) in [(45.0, 15.5), (45.0, 21.6), (51.1, 25.9)]:
+        tube(M['pot'], (px, py, 0), (px, py, 0.45), 0.2, r1=0.25, n=14)
+        tube(M['terre'], (px, py, 0.43), (px, py, 0.44), 0.24, n=14)
+        tube(M['tronc'], (px, py, 0.44), (px, py, 0.9), 0.025, n=6)
+        blob(M['vert'], px, py, 1.2, 0.42, seed=int(px * 10 + py))
+    canape(M, 47.6, 25.95, (0.0, -1.0))
+
+
+def habiller(M, lum):
+    habiller_scene(M)
+    habiller_salle(M)
+    habiller_bar(M)
+    habiller_hall(M)
 
 
 def vehicule(M, x, y, kind, lum):
@@ -626,7 +1188,7 @@ NAV_CASE = 0.25
 NAV_R = 0.28
 NAV_PAS = 0.46
 SOLS_MAT = {'parquet', 'plancher_scene', 'moquette', 'carrelage', 'beton', 'paves', 'bitume', 'trottoir', 'noir_sol'}
-NAV_TRAVERSABLE = {'siege_velours'}      # on se faufile entre les rangées de fauteuils
+NAV_TRAVERSABLE = {'siege_velours', 'accoudoir'}      # on se faufile entre les rangées de fauteuils
 
 
 def generer_nav(depart):
