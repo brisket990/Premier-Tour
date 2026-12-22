@@ -223,6 +223,10 @@ export function showMenu(scenarios) {
   const closeOpts = () => { optsBox.hidden = true; optsBtn.focus(); };
   optsBtn.onclick = () => { optsBox.hidden = false; optsBox.querySelector('.opts-ok').focus(); };
   optsBox.onclick = (e) => { if (e.target === optsBox || e.target.closest('.opts-close, .opts-ok')) closeOpts(); };
+  const credBox = $('menu-credits');
+  $('menu-credits-btn').onclick = () => { credBox.hidden = false; credBox.querySelector('.opts-ok').focus(); };
+  credBox.onclick = (e) => { if (e.target === credBox || e.target.closest('.opts-close, .opts-ok')) { credBox.hidden = true; $('menu-credits-btn').focus(); } };
+  credBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); credBox.hidden = true; $('menu-credits-btn').focus(); } });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !optsBox.hidden && document.getElementById('editor').hidden) { e.stopPropagation(); closeOpts(); }
   });

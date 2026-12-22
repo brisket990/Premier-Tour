@@ -1,6 +1,6 @@
 """Véhicules de secours garés devant la salle, d'après des modèles libres (CC-BY 4.0).
 
-  - VSAV : « Rettungswagen / Krankenwagen / Ambulance » (Mercedes Sprinter 413 caisse),
+  - VSAV et ambulance du SMUR (UMH) : « Rettungswagen / Krankenwagen / Ambulance » (Mercedes Sprinter 413 caisse),
     modèle de Spaehling, publié par GRIP420 sur Sketchfab
     https://sketchfab.com/3d-models/e6c4858d34f0440394c2aa772ebaca38
   - VL SMUR et voiture de police : « Peugeot 308 SW », Granty231 sur Sketchfab
@@ -89,15 +89,16 @@ def effacer(a, rects, rouge_aussi=True):
     return cv2.inpaint(a.astype(np.uint8), m, 6, cv2.INPAINT_TELEA).astype(np.float32)
 
 
-def repeindre(a, garder=()):
-    """Blanc → rouge, bandes rouges → blanc, en gardant l'ombrage peint."""
+def repeindre(a, garder=(), corps=ROUGE, bande_col=BLANC):
+    """Blanc → corps (None : reste blanc), bandes rouges → bande_col, en gardant l'ombrage peint."""
     H, S, V, rouge, blanc, bande = masques(a)
     for (x0, y0, x1, y1) in garder:
         blanc[y0:y1, x0:x1] = 0
         bande[y0:y1, x0:x1] = 0
     ombre = np.clip(V / 0.97, 0, 1.05)[..., None]
-    a = a * (1 - blanc[..., None]) + ROUGE * ombre * blanc[..., None]
-    a = a * (1 - bande[..., None]) + BLANC * ombre * bande[..., None]
+    if corps is not None:
+        a = a * (1 - blanc[..., None]) + corps * ombre * blanc[..., None]
+    a = a * (1 - bande[..., None]) + bande_col * ombre * bande[..., None]
     return np.clip(a, 0, 255)
 
 
@@ -119,38 +120,59 @@ def texte(img, boite, txt, coul, flip=False, gras=1.0):
     img.paste(Image.new('RGB', (w, h), coul), (x0, y0), calque)
 
 
-def livree_vsav(imgs):
-    """imgs : textures du modèle d'origine ; rend {index: Image} repeintes."""
-    # caisse (texture 12) : portes arrière, toit, flancs, hublots
-    a = np.asarray(imgs[12], np.float32).copy()
-    a = effacer(a, [(36, 70, 290, 102),                      # RETTUNGSDIENST (portes arrière)
-                    (120, 420, 335, 505),                    # 112 (toit)
-                    (36, 752, 300, 845), (560, 752, 830, 845),   # croix + Deutsches Rotes Kreuz (flancs)
-                    (305, 686, 420, 727), (550, 686, 662, 727),  # ☎ 112 (bandes des flancs)
-                    (920, 755, 1024, 1024)])                 # croix des hublots
-    a = repeindre(a, garder=[(6, 306, 460, 604),             # toit : reste blanc
-                             (60, 140, 130, 260), (200, 140, 270, 260),   # vitres des portes
-                             (920, 755, 1024, 1024)])        # hublots dépolis
+BLEU = np.array([22, 62, 172], np.float32)           # bleu SAMU
+ORANGE = np.array([245, 120, 20], np.float32)
+
+ZONES_CAISSE = [(36, 70, 290, 102),                      # RETTUNGSDIENST (portes arrière)
+                (120, 420, 335, 505),                    # 112 (toit)
+                (36, 752, 300, 845), (560, 752, 830, 845),   # croix + Deutsches Rotes Kreuz (flancs)
+                (305, 686, 420, 727), (550, 686, 662, 727),  # ☎ 112 (bandes des flancs)
+                (920, 755, 1024, 1024)]                  # croix des hublots
+ZONES_CABINE = [(0, 95, 140, 128), (620, 95, 760, 128),  # textes des portières
+                (265, 120, 505, 152),                    # RETTUNGSDIENST (capot)
+                (300, 232, 400, 258),                    # NOTARZT
+                (530, 780, 800, 830),                    # Deutsches Rotes Kreuz + croix (fronton)
+                (20, 0, 110, 22)]                        # plaque
+
+
+def livree(imgs, kind):
+    """Repeint la caisse (texture 12) et la cabine (texture 3) du fourgon :
+    'vsav' rouge à bande blanche ; 'umh' (ambulance du SMUR) blanche à bande bleue liserée d'orange."""
+    vsav = kind == 'vsav'
+    C = lambda v: tuple(int(c) for c in v)
+    a = effacer(np.asarray(imgs[12], np.float32).copy(), ZONES_CAISSE)
+    garder = [(6, 306, 460, 604), (60, 140, 130, 260), (200, 140, 270, 260), (920, 755, 1024, 1024),
+              (825, 0, 1024, 300)]                       # feux arrière et clignotants : gardent leurs couleurs
+    a = repeindre(a, garder, corps=ROUGE if vsav else None, bande_col=BLANC if vsav else BLEU)
+    if not vsav:                                         # liseré orange sous la bande bleue des flancs
+        H, S, V, rouge, blanc, bande = masques(np.asarray(imgs[12], np.float32))
+        cols = (bande[700:712].max(axis=0) > 0.5).astype(np.uint8)[None, :]
+        cols = cv2.morphologyEx(cols, cv2.MORPH_CLOSE, np.ones((1, 161), np.uint8))[0] > 0
+        for y in range(728, 736):
+            a[y, cols] = ORANGE
     c12 = Image.fromarray(a.astype(np.uint8))
-    rouge, blanc = tuple(int(c) for c in ROUGE), tuple(int(c) for c in BLANC)
-    texte(c12, (40, 70, 286, 102), 'SAPEURS-POMPIERS', rouge, flip=True)      # portes arrière (bande)
-    texte(c12, (130, 420, 330, 505), 'VSAV', rouge, flip=True)               # toit
-    for x0 in (10, 470):                                                     # flancs
-        texte(c12, (x0 + 20, 688, x0 + 430, 725), 'SAPEURS-POMPIERS', rouge, flip=True)
-        texte(c12, (x0 + 30, 755, x0 + 300, 845), 'VSAV', blanc, flip=True)
-        texte(c12, (x0 + 300, 755, x0 + 420, 845), '18', blanc, flip=True)
-    # cabine (texture 3)
-    b = np.asarray(imgs[3], np.float32).copy()
-    b = effacer(b, [(0, 95, 140, 128), (620, 95, 760, 128),    # textes des portières
-                    (265, 120, 505, 152),                    # RETTUNGSDIENST (capot)
-                    (300, 232, 400, 258),                    # NOTARZT
-                    (530, 780, 800, 830),                    # Deutsches Rotes Kreuz + croix (fronton)
-                    (20, 0, 110, 22)])                       # plaque
-    b = repeindre(b, garder=[(200, 225, 470, 270)])          # panneau avant
+    if vsav:
+        fond, ecrit, mot, sous, num = C(ROUGE), C(BLANC), 'VSAV', 'SAPEURS-POMPIERS', '18'
+    else:
+        fond, ecrit, mot, sous, num = C(BLEU), C(BLANC), 'SMUR', 'SAMU', '15'
+    sur_bande = fond if vsav else ecrit                  # texte des bandes
+    texte(c12, (40, 70, 286, 102), sous, sur_bande, flip=True)                   # portes arrière
+    texte(c12, (130, 420, 330, 505), mot if vsav else 'SAMU', fond, flip=True)   # toit
+    for x0 in (10, 470):                                                         # flancs
+        texte(c12, (x0 + 20, 688, x0 + 430, 725), sous if vsav else 'SAMU · SMUR', sur_bande, flip=True)
+        texte(c12, (x0 + 30, 755, x0 + 300, 845), mot, ecrit if vsav else fond, flip=True)
+        texte(c12, (x0 + 300, 755, x0 + 420, 845), num, ecrit if vsav else fond, flip=True)
+    b = effacer(np.asarray(imgs[3], np.float32).copy(), ZONES_CABINE)
+    b = repeindre(b, garder=[(200, 225, 470, 270)], corps=ROUGE if vsav else None, bande_col=BLANC if vsav else BLEU)
     c3 = Image.fromarray(b.astype(np.uint8))
-    texte(c3, (270, 122, 500, 150), 'POMPIERS', blanc)
-    texte(c3, (210, 236, 450, 258), 'POMPIERS', rouge, flip=True)
-    texte(c3, (520, 785, 800, 828), 'SAPEURS-POMPIERS', blanc, flip=True)
+    if vsav:
+        texte(c3, (270, 122, 500, 150), 'POMPIERS', ecrit)
+        texte(c3, (210, 236, 450, 258), 'POMPIERS', fond, flip=True)
+        texte(c3, (520, 785, 800, 828), 'SAPEURS-POMPIERS', ecrit, flip=True)
+    else:
+        texte(c3, (270, 122, 500, 150), 'SAMU', ecrit)
+        texte(c3, (210, 236, 450, 258), 'SAMU', fond, flip=True)
+        texte(c3, (520, 785, 800, 828), 'SAMU · SMUR', fond, flip=True)
     return {12: c12, 3: c3}
 
 
@@ -265,9 +287,9 @@ def exporter(o, nom):
     print('Véhicule :', p, round(os.path.getsize(p) / 1e6, 2), 'Mo')
 
 
-def vsav():
+def fourgon(kind):
     src = source('sprinter')
-    neufs = livree_vsav(images_glb(src))
+    neufs = livree(images_glb(src), kind)
     os.makedirs(TMP, exist_ok=True)
     vider()
     o = importer(src)
@@ -277,17 +299,17 @@ def vsav():
         if m and m.name in cible:
             nt = m.node_tree
             bc = nt.nodes['Principled BSDF'].inputs['Base Color'].links[0].from_node
-            p = os.path.join(TMP, f'vsav_{cible[m.name]}.png')
+            p = os.path.join(TMP, f'{kind}_{cible[m.name]}.png')
             neufs[cible[m.name]].save(p)
             bc.image = bpy.data.images.load(p)
-            bc.image.name = f'vsav_{cible[m.name]}'
+            bc.image.name = f'{kind}_{cible[m.name]}'
     # images trop lourdes pour le web : 512 px
     for im in bpy.data.images:
         if im.size[0] > 512:
             im.scale(512, 512)
     taille = recadrer(o, 0.01)
     # (le modèle a déjà sa rampe bleue sur le toit de la cabine et ses feux sur la caisse)
-    exporter(o, 'vsav')
+    exporter(o, kind)
     return taille
 
 
@@ -354,8 +376,9 @@ def vl(kind):
 
 
 if __name__ == '__main__':
-    t = vsav()
-    print('VSAV', tuple(round(c, 2) for c in t))
+    for k in ('vsav', 'umh'):
+        t = fourgon(k)
+        print(k, tuple(round(c, 2) for c in t))
     for k in ('smur', 'police'):
         t = vl(k)
         print(k, tuple(round(c, 2) for c in t))

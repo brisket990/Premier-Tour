@@ -287,6 +287,7 @@
         <div class="menu-foot">
           <button type="button" id="menu-options-btn" class="menu-foot-btn">⚙ Options <small>son · cinématique · rappels</small></button>
           <button type="button" id="menu-history" class="menu-foot-btn">📋 Historique <small>parties jouées ici</small></button>
+          <button type="button" id="menu-credits-btn" class="menu-foot-btn menu-foot-wide">ⓘ Crédits <small>modèles 3D, sons, bibliothèques</small></button>
         </div>
       </div>
 
@@ -314,6 +315,36 @@
               <span><b>Modifier les fiches victimes</b><small>Texte, tri attendu, blessures, évolution, effet des gestes · code d'accès requis</small></span>
               <span aria-hidden="true">›</span>
             </button>
+          </section>
+          <button type="button" class="opts-ok">Fermer</button>
+        </div>
+      </div>
+      <!-- Crédits : auteurs des ressources libres utilisées (attribution exigée par leurs licences) -->
+      <div id="menu-credits" class="opts" hidden>
+        <div class="opts-card credits-card" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+          <header><h2 id="credits-title">ⓘ Crédits</h2><button type="button" class="opts-close" aria-label="Fermer">✕</button></header>
+          <section>
+            <h3>L'Heure d'Or — Premier Tour</h3>
+            <p>Simulation de tri en afflux massif de victimes, pour la formation des équipes SMUR. Les victimes, le lieu et les évènements sont fictifs, construits à des fins pédagogiques.</p>
+          </section>
+          <section>
+            <h3>Véhicules 3D</h3>
+            <p><b>VSAV et ambulance du SMUR</b> — d'après « Rettungswagen / Krankenwagen / Ambulance », modèle de <b>Spaehling</b>, publié par <b>GRIP420</b> sur <a href="https://sketchfab.com/3d-models/e6c4858d34f0440394c2aa772ebaca38" target="_blank" rel="noopener">Sketchfab</a>.</p>
+            <p><b>VL SMUR et police</b> — d'après « Peugeot 308 SW », de <b>Granty231</b> sur <a href="https://sketchfab.com/3d-models/45a15f0f7a7248ba800707db098ab6cc" target="_blank" rel="noopener">Sketchfab</a>.</p>
+            <p class="muted small">Licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>. Modèles modifiés : livrées françaises, marquages d'origine retirés, gyrophares ajoutés, maillage allégé.</p>
+          </section>
+          <section>
+            <h3>Personnages et décor</h3>
+            <p>Personnages générés avec <b>MPFB</b> (MakeHuman pour Blender), ressources <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.fr" target="_blank" rel="noopener">CC0</a>. Salle, objets et animations modélisés avec <b>Blender</b>.</p>
+          </section>
+          <section>
+            <h3>Sons</h3>
+            <p>Ambiances, bruitages, musique et voix générés avec <b>ElevenLabs</b> ; sons de repli synthétisés dans le navigateur.</p>
+          </section>
+          <section>
+            <h3>Bibliothèques</h3>
+            <p><b>Three.js</b> — rendu 3D, licence MIT, © les auteurs de three.js.<br>
+               <b>@noble/ciphers</b> et <b>@noble/hashes</b> — chiffrement des fiches, licence MIT, © Paul Miller.</p>
           </section>
           <button type="button" class="opts-ok">Fermer</button>
         </div>

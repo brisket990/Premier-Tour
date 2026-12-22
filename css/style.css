@@ -1107,6 +1107,10 @@ body.mobile .wound-menu { align-content: start; }
   color: var(--text); background: #1b2029; border: 1px solid #3a4152; border-radius: 10px; cursor: pointer; }
 .menu-foot .menu-foot-btn small { font-size: 11.5px; font-weight: 400; color: var(--muted); }
 .menu-foot .menu-foot-btn:hover { background: #242a36; border-color: #5b6b8c; }
+.menu-foot .menu-foot-wide { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 8px; padding: 7px 12px; font-size: 14px; }
+.credits-card { width: min(560px, 100%); }
+.credits-card p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; }
+.credits-card a { color: #8fb4ff; }
 
 /* fiche fermée sans décision d'évacuation : les boutons d'évacuation clignotent comme les cases de tri (1 s) */
 .care-sec[data-sec="evac"].evac-blink #evac-walk,

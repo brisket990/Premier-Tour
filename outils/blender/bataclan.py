@@ -741,6 +741,7 @@ def construire():
     vehicule(M, 59.0, 8.9, 'vsav', lum)
     vehicule(M, 59.0, 16.4, 'smur', lum)
     vehicule(M, 62.2, 16.5, 'vsav', lum)
+    vehicule(M, 62.2, 8.9, 'umh', lum)                 # ambulance du SMUR (UMH)
     vehicule(M, 59.0, 30.6, 'police', lum)
     # tente du PMA
     tx0, ty0, tx1, ty1 = 58.0, 25.2, 63.0, 29.8
@@ -1167,9 +1168,10 @@ def vehicule(M, x, y, kind, lum):
     """Véhicule garé le long du boulevard, avant vers le sud ; y = son pare-chocs arrière (côté nord).
     Les modèles viennent de outils/blender/vehicules.py (modeles/vehicules/<kind>.glb) ;
     ils sont importés après le lissage des formes du décor (importer_vehicules)."""
-    L = 6.8 if kind == 'vsav' else 4.6
+    fourgon = kind in ('vsav', 'umh')
+    L = 6.8 if fourgon else 4.6
     VEHICULES.append((kind, x, y + L / 2))
-    lum.append({'type': 'gyro', 'x': x, 'y': y + (L - 1.8 if kind == 'vsav' else L / 2 + 0.1), 'h': 3.0 if kind == 'vsav' else 1.75})
+    lum.append({'type': 'gyro', 'x': x, 'y': y + (L - 1.8 if fourgon else L / 2 + 0.1), 'h': 3.0 if fourgon else 1.75})
 
 
 def importer_vehicules():
