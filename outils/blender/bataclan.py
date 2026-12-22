@@ -738,8 +738,8 @@ def construire():
         sols.append({'nom': nom, 'poly': rect(E['x0'], E['y0'], E['pied'], E['y1']), 'rampe': {'axe': 'x', 'de': [E['pied'], 0.0], 'a': [E['x0'], top]}})
 
     # ---- dehors : véhicules de secours sur le boulevard
-    vehicule(M, 59.0, 9.0, 'vsav', lum)
-    vehicule(M, 59.0, 15.5, 'smur', lum)
+    vehicule(M, 59.0, 8.9, 'vsav', lum)
+    vehicule(M, 59.0, 16.4, 'smur', lum)
     vehicule(M, 62.2, 16.5, 'vsav', lum)
     vehicule(M, 59.0, 30.6, 'police', lum)
     # tente du PMA
@@ -764,6 +764,7 @@ def construire():
             except AttributeError:
                 for p in ob.data.polygons:
                     p.use_smooth = False
+    importer_vehicules()
     return sols, lum
 
 
@@ -1159,22 +1160,35 @@ def habiller(M, lum):
     habiller_hall(M)
 
 
+VEHICULES = []
+
+
 def vehicule(M, x, y, kind, lum):
-    """Véhicule garé le long du boulevard (long de 6 m, orienté nord-sud)."""
-    body = {'vsav': M['vsav'], 'smur': M['smur_auto'], 'police': M['smur_auto']}[kind]
-    L = 6.2 if kind == 'vsav' else 4.8
-    box(body, x - 1.05, y, x + 1.05, y + L * 0.72, 0.35, 2.7 if kind == 'vsav' else 1.6)
-    box(body, x - 1.0, y + L * 0.72, x + 1.0, y + L, 0.35, 1.9 if kind == 'vsav' else 1.4)
-    box(M['vitre'], x - 0.95, y + L * 0.86, x + 0.95, y + L * 0.97, 1.2 if kind == 'vsav' else 1.0, 1.85 if kind == 'vsav' else 1.38)
-    if kind != 'vsav':
-        box(M['bleu'] if kind == 'police' else M['ambre'], x - 1.06, y + 0.4, x + 1.06, y + L * 0.7, 0.8, 0.95)
-    for (a, b) in [(-0.6, 0.6)]:
-        box(M['bleu'], x + a - 0.15, y + L * 0.72 - 0.3, x + a + 0.15, y + L * 0.72, 2.7 if kind == 'vsav' else 1.6, 2.85 if kind == 'vsav' else 1.75)
-        box(M['bleu'], x + b - 0.15, y + L * 0.72 - 0.3, x + b + 0.15, y + L * 0.72, 2.7 if kind == 'vsav' else 1.6, 2.85 if kind == 'vsav' else 1.75)
-    for wy in (y + 0.9, y + L - 1.0):
-        for wx in (x - 1.08, x + 0.93):
-            box(M['hp'], wx, wy - 0.38, wx + 0.15, wy + 0.38, 0, 0.75)
-    lum.append({'type': 'gyro', 'x': x, 'y': y + L * 0.72 - 0.15, 'h': 3.0 if kind == 'vsav' else 1.9})
+    """Véhicule garé le long du boulevard, avant vers le sud ; y = son pare-chocs arrière (côté nord).
+    Les modèles viennent de outils/blender/vehicules.py (modeles/vehicules/<kind>.glb) ;
+    ils sont importés après le lissage des formes du décor (importer_vehicules)."""
+    L = 6.8 if kind == 'vsav' else 4.6
+    VEHICULES.append((kind, x, y + L / 2))
+    lum.append({'type': 'gyro', 'x': x, 'y': y + (L - 1.8 if kind == 'vsav' else L / 2 + 0.1), 'h': 3.0 if kind == 'vsav' else 1.75})
+
+
+def importer_vehicules():
+    modeles = {}
+    for (kind, x, cy) in VEHICULES:
+        if kind not in modeles:
+            avant = set(bpy.data.objects)
+            bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'modeles', 'vehicules', kind + '.glb'))
+            modeles[kind] = [ob for ob in set(bpy.data.objects) - avant if ob.parent is None]
+            obs = modeles[kind]
+        else:                                     # même maillage partagé : exporté une seule fois
+            obs = []
+            for o in modeles[kind]:
+                c = o.copy()
+                bpy.context.scene.collection.objects.link(c)
+                obs.append(c)
+        for ob in obs:
+            ob.location = (x, -cy, 0.0)
+            ob.name = 'vehicule_' + kind
 
 
 # ---------------------------------------------------------------- navigation
