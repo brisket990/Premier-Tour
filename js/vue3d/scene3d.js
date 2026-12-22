@@ -21,12 +21,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TRIAGE, STATUS } from '../config.js';
 import { posture } from '../figures.js';
 import { victimZ } from '../nav.js';
+import { record3D, take3D } from '../equipes.js';
 import { createAccessoires } from './accessoires.js';
 import { createBlessures } from './blessures.js';
 import { createPosture, rythme } from './posture.js';
 import { createCasting, varier } from './apparence.js';
 
 const MODELES = 'modeles/persos/';
+const CREW = ['medecin', 'infirmier', 'ambulancier'];
 
 // petit hachage stable (choix du modèle, orientation…)
 function hash(s) {
@@ -153,6 +155,7 @@ function clipFor(v) {
 
 export async function createScene3D({ scenario, plan, planImage, camera, mobile = false, team = null, nav = null }) {
   const k = camera.k;
+  record3D(true);                            // intervenants en 3D (equipes.js note, la scène dessine)
   const V = scenario.vue3d ?? null;          // décor modélisé (Blender) ; sinon relief extrudé depuis le plan
   const [relief, lum, lieu] = await Promise.all([
     V ? null : loadRelief(scenario.base + 'relief.png'),
@@ -350,7 +353,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
         m.clearcoat = 0;
         m.roughness = /body/.test(n) ? 0.62 : 0.88;
         if (/\.body$|^body$/.test(n)) skin(m);
-        if (/worksuit/.test(n) && id === 'smur') m.color.setScalar(0.7);   // blanc moins éblouissant sous la lampe
+        if (/worksuit/.test(n) && /medecin|infirmier|ambulancier/.test(id)) m.color.setScalar(0.85);   // jaune fluo et blanc moins éblouissants sous la lampe
         m.needsUpdate = true;
       }
     });
@@ -459,19 +462,20 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   path.renderOrder = 3;
   scene.add(path);
   if (team) {
-    loadModel('smur').then((gltf) => {
-      for (let i = 0; i < 3; i++) {
+    // l'équipe du joueur : médecin, infirmière, ambulancier (tenues des planches dessinées)
+    Promise.all(CREW.map(loadModel)).then((gl) => {
+      gl.forEach((gltf, i) => {
         const p = instantiate(gltf);
-        p.obj.scale.setScalar(0.97 + i * 0.03);
         scene.add(p.obj);
         play(p, 'debout');
         p.mixer.setTime(i * 0.7);
         crew.push(p);
-      }
+      });
     }).catch((e) => console.warn('Équipe 3D indisponible :', e));
   }
 
   // décalages du trio : en marche (colonne), à l'arrêt (en cercle), autour d'une victime (à genoux)
+  // (0 : médecin devant ; 1 : infirmière ; 2 : ambulancier, à la radio pendant l'examen)
   const FORM = [[0, 0], [-0.75, 0.7], [0.75, 0.75]];
   function updateCrew(dt, now, examined) {
     if (!team || !crew.length) return;
@@ -635,7 +639,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       if (Math.hypot(mdx, mdy) > 0.05) p.yaw = Math.atan2(mdx, mdy);
       const movedBy = [mdx * k, mdy * k];
       p.last.x = v.x; p.last.y = v.y;
-      const lift = (v.evac?.state === 'loading' || v.evac?.state === 'transport') ? 0.65 : 0;
+      const lift = v.evac?.state === 'transport' ? 0.72 : v.evac?.state === 'loading' ? 0.12 : 0;   // brancard au sol, puis porté
       const still = !lift && v.evac?.state !== 'walking';
       const f = still && p.fit ? p.fit : null;
       const fx = v.x + (f ? f.ox / k : 0), fy = v.y + (f ? f.oz / k : 0);
@@ -679,6 +683,171 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       }
     }
     for (const [id, p] of people) if (!seen.has(id)) { scene.remove(p.group); people.delete(id); }
+  }
+
+  // --- autres intervenants : pompiers, secouristes, brancardiers, renforts SMUR ---
+  // Les modules du jeu (pompiers.js, rescuers.js, evacuation.js, smurTeams.js)
+  // « dessinent » leurs personnages comme en 2D ; en vue 3D, equipes.js note
+  // chaque personnage (rôle, pose, position) au lieu de le dessiner, et on
+  // en fait ici des modèles 3D : marche, à genoux près de la victime, radio,
+  // brancard porté à deux.
+  const actors = [];
+  const actorFree = new Map();                   // rôle → modèles libres (réutilisés)
+  const maxActors = mobile ? 18 : 48;
+  const DIRS = { face: 0, dos: Math.PI, droite: Math.PI / 2, gauche: -Math.PI / 2 };
+  const vA = new THREE.Vector3(), vB = new THREE.Vector3();
+  function nearestVictim(x, y, maxD, test) {
+    let best = null, bd = maxD;
+    for (const p of people.values()) {
+      if (!p.group.visible || (test && !test(p.v))) continue;
+      const d = Math.hypot(p.v.x - x, p.v.y - y);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+  // axe tête → bassin d'une victime allongée (monde), et son centre
+  function bodyAxis(p) {
+    p.bHead ??= p.obj.getObjectByName('head');
+    p.bPelvis ??= p.obj.getObjectByName('pelvis');
+    if (!p.bHead || !p.bPelvis) return null;
+    p.bHead.getWorldPosition(vA); p.bPelvis.getWorldPosition(vB);
+    let ux = vA.x - vB.x, uz = vA.z - vB.z;
+    const L = Math.hypot(ux, uz) || 1;
+    ux /= L; uz /= L;
+    return { ux, uz, cx: vB.x + ux * 0.2, cz: vB.z + uz * 0.2 };
+  }
+  function groundY(a, x, y, zRef) {
+    if (!nav) return floorAt(x, y);
+    let n = a.zPrev != null ? nav.nodeAt(x, y, a.zPrev) : -1;
+    if (n < 0) n = nav.nodeAt(x, y, zRef ?? 0, 1.2);
+    a.zPrev = n < 0 ? (a.zPrev ?? zRef ?? floorAt(x, y)) : nav.zOf(n);
+    if (zRef != null && Math.abs(a.zPrev - zRef) > 1.6) a.zPrev = zRef;
+    return a.zPrev;
+  }
+  function releaseActor(a) {
+    if (!a.p) return;
+    scene.remove(a.p.obj);
+    if (!actorFree.has(a.id)) actorFree.set(a.id, []);
+    actorFree.get(a.id).push(a.p);
+    a.p = null;
+  }
+  function updateActors(list, dt) {
+    if (!list) return;
+    for (const a of actors) a.d = null;
+    for (const d of list) {
+      let best = null, bd = 90;                  // même rôle, le plus proche (px du plan)
+      for (const a of actors) {
+        if (a.d || a.id !== d.id) continue;
+        const dd = Math.hypot(a.x - d.x, a.y - d.y);
+        if (dd < bd) { bd = dd; best = a; }
+      }
+      if (!best) {
+        if (actors.length >= maxActors) continue;
+        best = { id: d.id, p: null, x: d.x, y: d.y, yaw: DIRS[d.pose.replace(/[12]$/, '')] ?? 0, spd: 0 };
+        actors.push(best);
+        const a = best;
+        const free = actorFree.get(d.id)?.pop();
+        if (free) { a.p = free; scene.add(a.p.obj); a.p.obj.visible = false; }
+        else {
+          loadModel(d.id).then((gltf) => {
+            if (!actors.includes(a)) return;
+            a.p = instantiate(gltf);
+            a.p.obj.visible = false;
+            scene.add(a.p.obj);
+          }).catch(() => {});
+        }
+      }
+      best.d = d;
+    }
+    for (let i = actors.length - 1; i >= 0; i--) if (!actors[i].d) { releaseActor(actors[i]); actors.splice(i, 1); }
+    for (const a of actors) placeActor(a, dt);
+  }
+  function placeActor(a, dt) {
+    const d = a.d, pose = d.pose;
+    const mdx = d.x - a.x, mdy = d.y - a.y;
+    a.spd += (Math.hypot(mdx, mdy) / Math.max(dt, 1e-3) - a.spd) * Math.min(1, dt * 6);
+    const moving = a.spd > 10;                   // px/s
+    if (Math.hypot(mdx, mdy) > 0.3) a.head = Math.atan2(mdx, mdy);
+    a.x = d.x; a.y = d.y;
+    if (!a.p) return;
+    let x = d.x * k, z = d.y * k, face = moving && a.head != null ? a.head : a.yaw, anim = moving ? 'marche' : 'debout', zRef = d.z;
+    if (/^porte/.test(pose)) {                   // brancard : porteurs aux deux bouts, dans l'axe du corps
+      const vp = nearestVictim(d.x, d.y, 160, (v) => v.evac?.state === 'transport');
+      const ax = vp && bodyAxis(vp);
+      if (ax) {
+        const t = vp.yaw ?? 0, tx = Math.sin(t), tz = Math.cos(t);
+        const sgn = ax.ux * tx + ax.uz * tz >= 0 ? 1 : -1;   // bout de devant = sens de la marche
+        const end = pose === 'porte_av' ? sgn : -sgn;
+        x = ax.cx + ax.ux * end * 1.2; z = ax.cz + ax.uz * end * 1.2;
+        face = Math.atan2(ax.ux * sgn, ax.uz * sgn);
+        zRef = victimZ(nav, vp.v) ?? d.z;
+      }
+      anim = moving ? 'porter_marche' : 'porter';
+    } else if (/^genou|^sac$/.test(pose)) {      // à genoux contre la victime, tourné vers elle
+      const vp = nearestVictim(d.x, d.y, 110);
+      if (vp) {
+        const c = vp.group.position;
+        let ux = x - c.x, uz = z - c.z;
+        const L = Math.hypot(ux, uz) || 1;
+        const r = pose === 'sac' ? 1.15 : 0.75;
+        x = c.x + ux / L * r; z = c.z + uz / L * r;
+        face = Math.atan2(-ux, -uz);
+      }
+      anim = 'genou';
+    } else if (pose === 'radio') {
+      const vp = nearestVictim(d.x, d.y, 110);
+      if (vp) face = Math.atan2(vp.group.position.x - x, vp.group.position.z - z);
+      anim = 'radio';
+    }
+    const o = a.p.obj;
+    if (!o.visible) { o.position.set(x, 0, z); o.rotation.y = face; o.visible = true; }
+    const s = Math.min(1, dt * 8);
+    o.position.x += (x - o.position.x) * s; o.position.z += (z - o.position.z) * s;
+    o.position.y = groundY(a, o.position.x / k, o.position.z / k, zRef);
+    a.yaw = face;
+    let dr = face - o.rotation.y;
+    dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    o.rotation.y += dr * Math.min(1, dt * 8);
+    play(a.p, anim, 0.35);
+    a.p.mixer.update(dt * (anim === 'marche' || anim === 'porter_marche' ? Math.min(1.6, Math.max(0.6, a.spd / 52)) : 1));
+  }
+
+  // brancard sous la victime, du conditionnement jusqu'au PMA
+  const stretcherGeo = (() => {
+    const g = new THREE.Group();
+    const toile = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.03, 1.95), new THREE.MeshStandardMaterial({ color: 0xe8701a, roughness: 0.8 }));
+    g.add(toile);
+    const metal = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.7 });
+    for (const sx of [-0.3, 0.3]) {
+      const barre = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.35, 8).rotateX(Math.PI / 2), metal);
+      barre.position.set(sx, 0.01, 0);
+      g.add(barre);
+    }
+    for (const sz of [-0.75, 0.75]) for (const sx of [-0.24, 0.24]) {
+      const pied = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 0.04), metal);
+      pied.position.set(sx, -0.05, sz);
+      g.add(pied);
+    }
+    g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    return g;
+  })();
+  const stretchers = new Map();                  // victime → brancard
+  function updateStretchers(state) {
+    const keep = new Set();
+    for (const v of state.victims) {
+      const st = v.evac?.state;
+      if (st !== 'loading' && st !== 'transport') continue;
+      const p = people.get(v.id);
+      if (!p?.ready || !p.group.visible) continue;
+      const ax = bodyAxis(p);
+      if (!ax) continue;
+      keep.add(v.id);
+      let b = stretchers.get(v.id);
+      if (!b) { b = stretcherGeo.clone(); scene.add(b); stretchers.set(v.id, b); }
+      b.position.set(ax.cx, p.group.position.y - 0.02, ax.cz);
+      b.rotation.y = Math.atan2(ax.ux, ax.uz);
+    }
+    for (const [id, b] of stretchers) if (!keep.has(id)) { scene.remove(b); stretchers.delete(id); }
   }
 
   // --- impliqués qui se relèvent et marchent vers l'équipe puis le PMA (intro) ---
@@ -797,6 +966,8 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     updateVictims(state, dt, now);
     updateCrew(dt, now, examined);
     updateWalkers(walkers, dt);
+    updateActors(take3D(), dt);
+    updateStretchers(state);
     updateTorch(mouse, dt);
     if (composer) composer.render(dt);
     else renderer.render(scene, camera.cam);
@@ -835,5 +1006,5 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     }
   }
 
-  return { render, drawBadges, resize, canvas, floorAt, scene, people };
+  return { render, drawBadges, resize, canvas, floorAt, scene, people, actors };
 }

@@ -18,7 +18,7 @@ import time
 
 import bpy
 import addon_utils  # noqa: E402  (fourni par bpy)
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
 import poses as P  # noqa: E402
@@ -156,14 +156,47 @@ def cast_genere():
 
 CAST += cast_genere()
 
-# Intervenants : tenue colorée par matériau (pas de tenue métier dans les packs CC0)
+# Intervenants : copiés des planches dessinées du jeu (images/equipes/<id>/atlas.webp).
+# Combinaison de travail CC0 repeinte pixel par pixel (peindre_uniforme) : couleurs,
+# bandes réfléchissantes, liseré, col, poignets, inscription dans le dos ; casque
+# pour les secouristes. Couleurs en sRGB.
+JAUNE, GRIS_REFL, MARINE, BLANC_P = (0.83, 0.97, 0.12), (0.72, 0.74, 0.76), (0.08, 0.11, 0.24), (0.93, 0.93, 0.95)
+HV_SMUR = dict(haut=JAUNE, bas=BLANC_P,
+               torse=[(0.0, 0.07, MARINE), (0.15, 0.22, GRIS_REFL), (0.45, 0.52, GRIS_REFL), (0.97, 1.01, MARINE)],
+               bras=[(0.52, 0.58, GRIS_REFL), (0.74, 0.80, GRIS_REFL), (0.9, 1.01, MARINE)],
+               jambes=[(0.68, 0.73, GRIS_REFL), (0.80, 0.85, GRIS_REFL)],
+               badge=MARINE, dos_coul=MARINE)
 EQUIPES = [
-    dict(id='smur', sexe='M', age=38, ph=dict(gender=1, age=0.6, muscle=0.6, weight=0.55, height=0.58), race=(0.05, 0.9, 0.05),
-         hair='short04', skin='middleage_caucasian_male', clothes=['male_worksuit01', 'shoes04'], teintes=[('worksuit01', (0, 0, 1, 1), (0.9, 0.9, 0.92))]),
+    dict(id='medecin', sexe='M', age=52, ph=dict(gender=1, age=0.72, muscle=0.55, weight=0.58, height=0.6), race=(0.05, 0.9, 0.05),
+         hair='short04', cheveux=(0.55, 0.53, 0.5), skin='middleage_caucasian_male', clothes=['male_worksuit01', 'shoes04'],
+         uniforme=dict(HV_SMUR, dos='MEDECIN')),
+    dict(id='infirmier', sexe='F', age=32, ph=dict(gender=0, age=0.55, muscle=0.5, weight=0.5, height=0.5, cupsize=0.5), race=(0.05, 0.9, 0.05),
+         hair='ponytail01', cheveux=(0.36, 0.24, 0.15), skin='young_caucasian_female', clothes=['male_worksuit01', 'shoes03'],
+         uniforme=dict(HV_SMUR, dos='INFIRMIER', dos_l=0.21)),
+    dict(id='ambulancier', sexe='M', age=34, ph=dict(gender=1, age=0.56, muscle=0.62, weight=0.55, height=0.58), race=(0.05, 0.85, 0.1),
+         hair='short02', cheveux=(0.33, 0.22, 0.13), skin='young_caucasian_male', clothes=['male_worksuit01', 'shoes04'],
+         uniforme=dict(HV_SMUR, dos='AMBULANCIER')),
     dict(id='pompier', sexe='M', age=30, ph=dict(gender=1, age=0.53, muscle=0.7, weight=0.55, height=0.6), race=(0.05, 0.8, 0.15),
-         hair='short02', skin='young_caucasian_male', clothes=['male_worksuit01', 'shoes04'], teintes=[('worksuit01', (0, 0, 1, 1), (0.1, 0.13, 0.24))]),
-    dict(id='secouriste', sexe='F', age=27, ph=dict(gender=0, age=0.51, muscle=0.5, weight=0.5, height=0.5, cupsize=0.5), race=(0.05, 0.85, 0.1),
-         hair='ponytail01', skin='young_caucasian_female', clothes=['male_worksuit01', 'shoes03'], teintes=[('worksuit01', (0, 0, 1, 1), (1.0, 0.42, 0.06))]),
+         hair='short02', cheveux=(0.25, 0.17, 0.11), skin='young_caucasian_male', clothes=['male_worksuit01', 'shoes04'],
+         uniforme=dict(haut=MARINE, bas=MARINE, torse=[(0.0, 0.07, (0.05, 0.05, 0.05)), (0.07, 0.09, (0.75, 0.62, 0.35))],
+                       bras=[(0.9, 1.01, (0.06, 0.09, 0.2))], jambes=[], liseré=(0.8, 0.1, 0.12), manches=False,
+                       dos='POMPIER', dos_coul=(0.93, 0.9, 0.7))),
+    dict(id='secouriste_cr', sexe='F', age=27, ph=dict(gender=0, age=0.51, muscle=0.5, weight=0.52, height=0.5, cupsize=0.5), race=(0.05, 0.75, 0.2),
+         hair='ponytail01', cheveux=(0.22, 0.14, 0.09), skin='young_caucasian_female', clothes=['male_worksuit01', 'shoes04'],
+         uniforme=dict(haut=(0.8, 0.05, 0.04), bas=MARINE,
+                       torse=[(0.0, 0.05, MARINE), (0.14, 0.2, (0.9, 0.9, 0.62)), (0.3, 0.36, (0.9, 0.9, 0.62)), (0.74, 1.01, MARINE)],
+                       bras=[(0.0, 0.25, MARINE), (0.5, 0.56, (0.9, 0.9, 0.62)), (0.66, 0.72, (0.9, 0.9, 0.62)), (0.92, 1.01, MARINE)],
+                       jambes=[(0.68, 0.73, (0.9, 0.9, 0.62)), (0.8, 0.85, (0.9, 0.9, 0.62))],
+                       dos='SECOURISTE', dos_coul=BLANC_P, dos_s=(0.47, 0.63), dos_l=0.2),
+         casque=((0.86, 0.1, 0.1), (0.95, 0.95, 0.95))),
+    dict(id='secouriste_pc', sexe='M', age=36, ph=dict(gender=1, age=0.58, muscle=0.6, weight=0.6, height=0.57), race=(0.05, 0.9, 0.05),
+         hair='short03', cheveux=(0.3, 0.2, 0.12), skin='middleage_caucasian_male', clothes=['male_worksuit01', 'shoes04'],
+         uniforme=dict(haut=(1.0, 0.45, 0.08), bas=MARINE,
+                       torse=[(0.0, 0.3, MARINE), (0.3, 0.36, BLANC_P), (0.12, 0.17, BLANC_P), (0.92, 1.01, MARINE)],
+                       bras=[(0.58, 1.01, MARINE), (0.52, 0.58, BLANC_P), (0.76, 0.82, BLANC_P)],
+                       jambes=[(0.68, 0.73, BLANC_P), (0.8, 0.85, BLANC_P)], liseré=(1.0, 0.45, 0.08),
+                       dos='SECOURISTE', dos_coul=MARINE, dos_s=(0.47, 0.63)),
+         casque=(MARINE, (1.0, 0.45, 0.08))),
 ]
 
 ANIMS_VICTIME = ['debout', 'marche', 'assis', 'demi_assis', 'allonge', 'inconscient', 'jambes', 'flechi', 'appel', 'pls']
@@ -489,6 +522,296 @@ def bake_flat_textures(meshes):
                 print('  ! matériau sans Principled BSDF :', m.name)
 
 
+def _srgb_lin(c):
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+def positions(o):
+    """Sommets (monde) avec les formes du corps appliquées (clés de forme), sans modificateurs :
+    même ordre et même nombre que o.data.vertices."""
+    import numpy as np
+    etat = [(m, m.show_viewport) for m in o.modifiers]
+    for m, _ in etat:
+        m.show_viewport = False
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    ev = o.evaluated_get(dg)
+    me = ev.to_mesh()
+    P = np.array([tuple(o.matrix_world @ v.co) for v in me.vertices], np.float32)
+    ev.to_mesh_clear()
+    for m, v in etat:
+        m.show_viewport = v
+    bpy.context.evaluated_depsgraph_get().update()
+    assert len(P) == len(o.data.vertices)
+    return P
+
+
+def _raster(o, P, R, w, h, couleur, garder=None):
+    """Peint, pixel par pixel, les triangles UV du maillage o.
+    P : positions (monde) des sommets ; R : région de chaque sommet ;
+    couleur(région, côté, points) → couleurs ; garder(région, côté, points) → masque des points à peindre."""
+    import numpy as np
+    me = o.data
+    uv = me.uv_layers.active.data
+    out = np.zeros((h, w, 3), np.float32)
+    done = np.zeros((h, w), bool)
+    for p in me.polygons:
+        vs = list(p.vertices)
+        regs = [R[v] for v in vs]
+        reg = max(set(regs), key=regs.count)
+        if reg is None:
+            continue
+        pts = [(uv[li].uv[0] * w, (1 - uv[li].uv[1]) * h) for li in p.loop_indices]
+        for k in range(1, len(pts) - 1):
+            ids = (0, k, k + 1)
+            (x0, y0), (x1, y1), (x2, y2) = (pts[i] for i in ids)
+            xa, xb = int(max(0, min(x0, x1, x2) - 2)), int(min(w, max(x0, x1, x2) + 3))
+            ya, yb = int(max(0, min(y0, y1, y2) - 2)), int(min(h, max(y0, y1, y2) + 3))
+            if xa >= xb or ya >= yb:
+                continue
+            den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+            if abs(den) < 1e-9:
+                continue
+            yy, xx = np.mgrid[ya:yb, xa:xb] + 0.5
+            l0 = ((y1 - y2) * (xx - x2) + (x2 - x1) * (yy - y2)) / den
+            l1 = ((y2 - y0) * (xx - x2) + (x0 - x2) * (yy - y2)) / den
+            l2 = 1 - l0 - l1
+            e = 2.0 / max(abs(den), 1e-6) ** 0.5
+            m = (l0 >= -e) & (l1 >= -e) & (l2 >= -e)
+            if not m.any():
+                continue
+            L = np.stack([l0[m], l1[m], l2[m]], 1).clip(0, 1)
+            L /= L.sum(1, keepdims=True)
+            Q = L @ P[[vs[i] for i in ids]]
+            c = couleur(reg[0], reg[1], Q)
+            if garder is not None:
+                g = garder(reg[0], reg[1], Q)
+                mm = np.zeros_like(m)
+                mm[m] = g
+                m = mm
+                c = c[g]
+            out[ya:yb, xa:xb][m] = c
+            done[ya:yb, xa:xb] |= m
+    return out, done
+
+
+def _texture(o):
+    import numpy as np
+    for sl in o.material_slots:
+        if sl.material and sl.material.node_tree.nodes.get('diffuseTexture') and sl.material.node_tree.nodes['diffuseTexture'].image:
+            tex = sl.material.node_tree.nodes['diffuseTexture']
+            w, h = tex.image.size
+            px = np.empty(w * h * 4, np.float32)
+            tex.image.pixels.foreach_get(px)
+            return sl, tex, px.reshape(h, w, 4)[::-1].copy()
+    return None, None, None
+
+
+def _poser(tex, px, nom):
+    img = tex.image.copy()
+    img.name = nom
+    img.pixels.foreach_set(px[::-1].ravel())
+    img.pack()
+    tex.image = img
+
+
+def peindre_uniforme(rig, meshes, u, garment='worksuit01'):
+    """Repeint la combinaison (et les manches longues, sur les bras) d'après la planche dessinée.
+
+    Chaque pixel de texture est rattaché au point du vêtement qu'il couvre
+    (position au repos, interpolée dans le triangle) : torse (hauteur relative
+    s du bassin au cou), bras ou jambe (position t le long du membre, de
+    l'épaule au poignet, de la hanche à la cheville), devant ou dans le dos.
+    Bandes, col, poignets, liseré et inscription du dos en découlent. Les plis
+    de la texture d'origine sont gardés (luminance)."""
+    import re
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFont
+    o = next((m for m in meshes if garment in m.name), None)
+    if o is None:
+        return
+    RW = rig.matrix_world
+    B = {b.name: (RW @ b.head_local, RW @ b.tail_local) for b in rig.data.bones}
+    zp, zn = B['pelvis'][0].z, B['neck_01'][0].z
+    yc = B['spine_03'][0].y
+    yeux = [m for m in meshes if re.search(r'eye', m.name, re.I) and not re.search(r'brow|lash', m.name, re.I)]
+    av = -1.0
+    if yeux:
+        ye = float(positions(yeux[0])[:, 1].mean())
+        av = 1.0 if ye > B['head'][0].y else -1.0             # signe de y vers l'avant
+    seg = {}
+    for sd in ('l', 'r'):
+        seg['bras', sd] = (np.array(B[f'upperarm_{sd}'][0]), np.array(B[f'hand_{sd}'][0]))
+        seg['jambe', sd] = (np.array(B[f'thigh_{sd}'][0]), np.array(B[f'foot_{sd}'][0]))
+
+    def regions(ob):
+        os_ = set(rig.data.bones.keys())
+        gname = {g.index: g.name for g in ob.vertex_groups if g.name in os_}
+        out = []
+        for v in ob.data.vertices:
+            best, bw = '', 0
+            for g in v.groups:
+                if g.weight > bw and g.group in gname:
+                    best, bw = gname[g.group], g.weight
+            m = re.match(r'(upperarm|lowerarm|hand)_(l|r)', best)
+            if m:
+                out.append(('bras', m.group(2)))
+                continue
+            m = re.match(r'(thigh|calf|foot|ball)_(l|r)', best)
+            out.append(('jambe', m.group(2)) if m else ('torse', None))
+        return out
+
+    txt = u.get('dos')
+    if txt:
+        f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 120)
+        tw = int(f.getlength(txt)) + 20
+        lab = Image.new('L', (tw, 150), 0)
+        ImageDraw.Draw(lab).text((10, 5), txt, font=f, fill=255)
+        lab = np.asarray(lab, np.float32) / 255
+        s0, s1 = u.get('dos_s', (0.58, 0.74))
+        largeur = u.get('dos_l', min(0.25, 0.034 * len(txt)))   # m (sur le plat du dos)
+
+    def tparam(reg, sd, Q):
+        A, Bp = seg[reg, sd]
+        d = Bp - A
+        return A, d, ((Q - A) @ d) / (d @ d)
+
+    def couleur(reg, sd, Q):
+        n = len(Q)
+        if reg == 'torse':
+            s = (Q[:, 2] - zp) / (zn - zp)
+            base = np.tile(np.array(u['haut'], np.float32), (n, 1))
+            for (a, b, c) in u.get('torse', []):
+                base[(s >= a) & (s < b)] = c
+            base[s < 0] = u['bas']                             # sous la ceinture : le pantalon
+            dos = (Q[:, 1] - yc) * av < 0
+            if u.get('badge') is not None:                     # badge nominatif, poitrine gauche
+                m = ~dos & (s > 0.6) & (s < 0.67) & (Q[:, 0] * -av > 0.035) & (np.abs(Q[:, 0]) < 0.11)
+                base[m] = u['badge']
+            if txt:
+                ss = (s - s0) / (s1 - s0)
+                xx = (Q[:, 0] * av) / largeur + 0.5
+                m = dos & (ss > 0) & (ss < 1) & (xx > 0) & (xx < 1)
+                if m.any():
+                    iy = ((1 - ss[m]) * (lab.shape[0] - 1)).astype(int)
+                    ix = (xx[m] * (lab.shape[1] - 1)).astype(int)
+                    a = lab[iy, ix][:, None]
+                    base[m] = base[m] * (1 - a) + np.array(u['dos_coul'], np.float32) * a
+            return base
+        A, d, t = tparam(reg, sd, Q)
+        cle = 'bras' if reg == 'bras' else 'jambes'
+        base = np.tile(np.array(u['haut'] if reg == 'bras' else u['bas'], np.float32), (n, 1))
+        for (a, b, c) in u.get(cle, []):
+            base[(t >= a) & (t < b)] = c
+        if reg == 'jambe' and u.get('liseré') is not None:     # liseré sur le côté extérieur
+            r = Q - (A + np.clip(t, 0, 1)[:, None] * d)
+            r[:, 2] = 0
+            nr = np.linalg.norm(r, axis=1) + 1e-6
+            cote = 1.0 if A[0] > 0 else -1.0
+            base[(r[:, 0] * cote / nr > 0.93) & (t > 0.05)] = u['liseré']
+        return base
+
+    # 1. la combinaison
+    sl, tex, px = _texture(o)
+    h, w = px.shape[:2]
+    lum = px[..., :3] @ np.array([0.3, 0.59, 0.11], np.float32)
+    haut_m, bas_m = zone_masks(o, w, h)
+    P = positions(o)
+    out, done = _raster(o, P, regions(o), w, h, couleur)
+    for zone in (haut_m, bas_m):
+        z = zone & done
+        if z.any():
+            k = 1 + (np.clip(lum / max(lum[z].mean(), 1e-3), 0.6, 1.2) - 1) * 0.55   # plis adoucis (bretelles du bleu de travail)
+            px[..., :3] = np.where(z[..., None], np.clip(out * k[..., None], 0, 1), px[..., :3])
+    _poser(tex, px, o.name + '.uniforme')
+    bsdf = next((n for n in sl.material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bsdf:
+        bsdf.inputs['Roughness'].default_value = 0.8
+    # 2. manches longues peintes sur les bras (la combinaison CC0 est à manches courtes)
+    if u.get('manches', True):
+        body = next(m for m in meshes if re.search(r'body', m.name, re.I))
+        sl, tex, px = _texture(body)
+        if tex is None:
+            return
+        h, w = px.shape[:2]
+        Pb = positions(body)
+        Rb = [r if r[0] == 'bras' else None for r in regions(body)]
+
+        def bras(reg, sd, Q):
+            return tparam(reg, sd, Q)[2] < 0.93
+        out, done = _raster(body, Pb, Rb, w, h, couleur, garder=bras)
+        if done.any():
+            lb = px[..., :3] @ np.array([0.3, 0.59, 0.11], np.float32)
+            k = np.clip(lb / max(lb[done].mean(), 1e-3), 0.8, 1.1)[..., None]
+            px[..., :3] = np.where(done[..., None], np.clip(out * k, 0, 1), px[..., :3])
+            _poser(tex, px, body.name + '.manches')
+
+
+def casque(rig, meshes, coul, bande):
+    """Casque de secouriste : calotte, visière, jugulaire, bande centrale ; suit l'os de la tête."""
+    import bmesh
+    body = next(m for m in meshes if 'body' in m.name.lower())
+    gi = body.vertex_groups.get('head')
+    aides = {g.index for g in body.vertex_groups if g.name in ('HelperGeometry', 'JointCubes')}
+    PB = positions(body)
+    pts = [Vector(PB[v.index]) for v in body.data.vertices
+           if any(g.group == gi.index and g.weight > 0.5 for g in v.groups) and not any(g.group in aides for g in v.groups)]
+    xs, ys, zs = [p.x for p in pts], [p.y for p in pts], [p.z for p in pts]
+    top = max(zs)
+    cx = (min(xs) + max(xs)) / 2
+    cy = (min(ys) + max(ys)) / 2
+    rx = (max(xs) - min(xs)) / 2 + 0.028
+    ry = (max(ys) - min(ys)) / 2 + 0.03
+    zc = top - 0.085
+    me = bpy.data.meshes.new('casque')
+    bm = bmesh.new()
+    seg, rings = 24, 9
+    verts = []
+    for i in range(rings + 1):
+        a = (math.pi / 2) * i / rings                        # du bord (0) au sommet
+        row = []
+        for j in range(seg):
+            th = 2 * math.pi * j / seg
+            row.append(bm.verts.new((cx + rx * math.cos(a) * math.cos(th), cy + ry * math.cos(a) * math.sin(th), zc + 0.115 * math.sin(a))))
+        verts.append(row)
+    for i in range(rings):
+        for j in range(seg):
+            bm.faces.new((verts[i][j], verts[i][(j + 1) % seg], verts[i + 1][(j + 1) % seg], verts[i + 1][j]))
+    # rebord (épaisseur) et visière vers l'avant
+    bas = [bm.verts.new((v.co.x + (v.co.x - cx) * 0.06, v.co.y + (v.co.y - cy) * 0.06, v.co.z - 0.012)) for v in verts[0]]
+    for j in range(seg):
+        bm.faces.new((bas[j], bas[(j + 1) % seg], verts[0][(j + 1) % seg], verts[0][j]))
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new('casque', me)
+    bpy.context.scene.collection.objects.link(ob)
+    m1 = bpy.data.materials.new('casque_coque')
+    m1.use_nodes = True
+    b1 = m1.node_tree.nodes['Principled BSDF']
+    b1.inputs['Base Color'].default_value = (*_srgb_lin(coul), 1)
+    b1.inputs['Roughness'].default_value = 0.35
+    m2 = bpy.data.materials.new('casque_bande')
+    m2.use_nodes = True
+    b2 = m2.node_tree.nodes['Principled BSDF']
+    b2.inputs['Base Color'].default_value = (*_srgb_lin(bande), 1)
+    b2.inputs['Roughness'].default_value = 0.4
+    me.materials.append(m1)
+    me.materials.append(m2)
+    for p in me.polygons:                                    # bande centrale avant-arrière + bandeau bas
+        c = p.center
+        if abs(c.x - cx) < rx * 0.16 and c.z > zc + 0.04 or (zc - 0.02 < c.z < zc + 0.025):
+            p.material_index = 1
+        p.use_smooth = True
+    g = ob.vertex_groups.new(name='head')
+    g.add(list(range(len(me.vertices))), 1.0, 'REPLACE')
+    ob.parent = rig
+    mod = ob.modifiers.new('Armature', 'ARMATURE')
+    mod.object = rig
+    meshes.append(ob)
+
+
 # ---------------------------------------------------------------- export
 
 def export(spec, anims, preview=False):
@@ -500,6 +823,10 @@ def export(spec, anims, preview=False):
         recolor(meshes, spec['teintes'])
     if 'cheveux' in spec:
         tint_hair(meshes, spec['hair'], spec['cheveux'])
+    if 'uniforme' in spec:
+        peindre_uniforme(rig, meshes, spec['uniforme'])
+    if 'casque' in spec:
+        casque(rig, meshes, *spec['casque'])
     bake_flat_textures(meshes)
     shot = setup_preview(rig, meshes, spec) if preview else None
     for name in anims:

@@ -33,8 +33,21 @@ export async function loadEquipes() {
   }));
 }
 
-/** Les personnages remplacent les pastilles : vue personnages + planches chargées */
-export const equipesOn = (id = 'medecin') => spritesOn() && !!eq[id];
+// Vue 3D : les intervenants sont des modèles 3D (js/vue3d/scene3d.js). Les
+// fonctions de dessin ci-dessous ne dessinent plus : elles notent chaque
+// personnage (rôle, pose, position, hauteur du sol), que la scène 3D relève
+// à chaque image. Étiquettes et anneaux restent dessinés par-dessus.
+let rec = null;
+export function record3D(on) { rec = on ? [] : null; }
+/** Personnages notés depuis le dernier relevé (vue 3D), ou null en 2D */
+export function take3D() {
+  const l = rec;
+  if (rec) rec = [];
+  return l;
+}
+
+/** Les personnages remplacent les pastilles : vue personnages + planches chargées (toujours en 3D) */
+export const equipesOn = (id = 'medecin') => !!rec || (spritesOn() && !!eq[id]);
 export const has = (id) => !!eq[id];
 
 /** Organisation → planche */
@@ -55,6 +68,7 @@ export function atHeight(h, fn) {
 
 /** Dessine un intervenant, pieds en (wx, wy) du plan. */
 export function drawPerson(ctx, camera, id, pose, wx, wy, { flip = false, alpha = 1, lift = 0 } = {}) {
+  if (rec) { rec.push({ id, pose, x: wx, y: wy, z: H, flip }); return; }
   const im = eq[id]?.[pose] ?? eq[id]?.face;
   if (!im) return;
   const z = camera.zoom;

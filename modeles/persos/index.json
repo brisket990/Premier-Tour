@@ -865,10 +865,38 @@
    ]
   },
   {
-   "id": "smur",
+   "id": "medecin",
    "role": "equipe",
    "sexe": "M",
-   "age": 38,
+   "age": 52,
+   "anims": [
+    "debout",
+    "marche",
+    "genou",
+    "radio",
+    "porter",
+    "porter_marche"
+   ]
+  },
+  {
+   "id": "infirmier",
+   "role": "equipe",
+   "sexe": "F",
+   "age": 32,
+   "anims": [
+    "debout",
+    "marche",
+    "genou",
+    "radio",
+    "porter",
+    "porter_marche"
+   ]
+  },
+  {
+   "id": "ambulancier",
+   "role": "equipe",
+   "sexe": "M",
+   "age": 34,
    "anims": [
     "debout",
     "marche",
@@ -893,10 +921,24 @@
    ]
   },
   {
-   "id": "secouriste",
+   "id": "secouriste_cr",
    "role": "equipe",
    "sexe": "F",
    "age": 27,
+   "anims": [
+    "debout",
+    "marche",
+    "genou",
+    "radio",
+    "porter",
+    "porter_marche"
+   ]
+  },
+  {
+   "id": "secouriste_pc",
+   "role": "equipe",
+   "sexe": "M",
+   "age": 36,
    "anims": [
     "debout",
     "marche",
