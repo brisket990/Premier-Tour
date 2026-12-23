@@ -13,7 +13,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -26,6 +26,7 @@ import { createAccessoires } from './accessoires.js';
 import { createBlessures } from './blessures.js';
 import { createPosture, rythme } from './posture.js';
 import { createCasting, varier } from './apparence.js';
+import { preparer, cloner, createChamp, boitePose } from './allege.js';
 
 const MODELES = 'modeles/persos/';
 const CREW = ['medecin', 'infirmier', 'ambulancier'];
@@ -161,7 +162,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   const [relief, lum, lieu] = await Promise.all([
     V ? null : loadRelief(scenario.base + 'relief.png'),
     fetch(scenario.base + (V?.lumieres ?? 'lumieres.json')).then((r) => r.json()).catch(() => ({ cell: 3, lumieres: [], sols: [] })),
-    V ? new GLTFLoader().loadAsync((V.dossier ?? scenario.base) + V.modele) : null,
+    V ? new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync((V.dossier ?? scenario.base) + V.modele) : null,
   ]);
   const cell = relief ? (lum.cell ?? Math.round(plan.w / relief.w)) : 1;
 
@@ -170,7 +171,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   canvas.id = 'board3d';
   const board = document.getElementById('board');
   board.parentNode.insertBefore(canvas, board);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.25 : 1.75));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -201,6 +202,8 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
         if (m.emissive?.getHex() && m.emissiveIntensity >= 1) m.toneMapped = false;   // enseignes, BAES, gyrophares : éclat franc
       }
     });
+    lieu.scene.updateMatrixWorld(true);
+    lieu.scene.traverse((o) => { o.matrixAutoUpdate = false; });      // décor immobile
     scene.add(lieu.scene);
   } else {
     // --- sol : le plan de salle, murs extrudés depuis relief.png ---
@@ -329,10 +332,11 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   }
 
   // --- personnages ---
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const champ = createChamp();
   const gltfs = new Map();
   const loadModel = (id) => {
-    if (!gltfs.has(id)) gltfs.set(id, loader.loadAsync(MODELES + id + '.glb').then((g) => { g.userData.id = id; return g; }));
+    if (!gltfs.has(id)) gltfs.set(id, loader.loadAsync(MODELES + id + '.glb').then((g) => { g.userData.id = id; return preparer(g); }));
     return gltfs.get(id);
   };
   // Les matériaux exportés par MPFB sont tous en « transparence » : on les
@@ -381,16 +385,10 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   }
   function instantiate(gltf) {
     fixMaterials(gltf, gltf.userData.id);
-    const obj = SkeletonUtils.clone(gltf.scene);
-    obj.traverse((o) => {
-      if (!o.isMesh) return;
-      o.castShadow = true;
-      o.receiveShadow = true;
-      o.frustumCulled = false;                  // la boîte englobante de repos ne suit pas les poses allongées
-    });
+    const { obj, pieces } = cloner(gltf.scene);
     const mixer = new THREE.AnimationMixer(obj);
     const clips = new Map(gltf.animations.map((a) => [a.name, a]));
-    return { obj, mixer, clips, actions: new Map(), cur: null };
+    return { obj, pieces, mixer, clips, actions: new Map(), cur: null };
   }
   function play(p, name, fade = 0.45) {
     if (p.cur === name || !p.clips.has(name)) return;
@@ -419,7 +417,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   const box = new THREE.Box3(), hitPt = new THREE.Vector3();
 
   function addVictim(v) {
-    const p = { v, ready: false, obj: null, hit: new THREE.Box3(), boxClip: null, last: { x: v.x, y: v.y }, yaw: hash(v.id + 'yaw') * Math.PI * 2 };
+    const p = { v, no: people.size, ready: false, obj: null, hit: new THREE.Box3(), boxClip: null, last: { x: v.x, y: v.y }, yaw: hash(v.id + 'yaw') * Math.PI * 2 };
     const g = new THREE.Group();
     p.group = g;
     p.ring = new THREE.Mesh(ringGeo, ringMat(0xffffff));
@@ -519,6 +517,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       let dr = face - p.obj.rotation.y;
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       p.obj.rotation.y += dr * Math.min(1, dt * 8);
+      champ.suivre(p, o);
       p.mixer.update(dt);
     });
     // périmètre d'action et trajet
@@ -625,8 +624,10 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   }
 
   // --- victimes : position, attitude, marquages ---
-  function updateVictims(state, dt, now) {
+  let frameNo = 0;
+  function updateVictims(state, dt0, now) {
     const seen = new Set();
+    frameNo++;
     for (const v of state.victims) {
       seen.add(v.id);
       let p = people.get(v.id);
@@ -639,7 +640,6 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       // orientation : vers la marche, sinon fixe
       const mdx = v.x - p.last.x, mdy = v.y - p.last.y;
       if (Math.hypot(mdx, mdy) > 0.05) p.yaw = Math.atan2(mdx, mdy);
-      const movedBy = [mdx * k, mdy * k];
       p.last.x = v.x; p.last.y = v.y;
       const lift = v.evac?.state === 'transport' ? 0.72 : v.evac?.state === 'loading' ? 0.12 : 0;   // brancard au sol, puis porté
       const still = !lift && v.evac?.state !== 'walking';
@@ -656,6 +656,14 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       if (p.crit.visible) { p.crit.material.opacity = 0.35 + 0.45 * Math.sin(now * 6); p.crit.scale.setScalar(1.08 + 0.05 * Math.sin(now * 6)); }
       if (!p.ready) continue;
       const clip = clipFor(v);
+      // Hors champ (ou victimes affichées en cartes) : une image sur dix ; au loin : une sur deux.
+      // Le temps sauté est rattrapé à la mise à jour suivante.
+      const vu = champ.suivre(p, p.group.position) && style === '3d';
+      if (clip !== p.cur || p.fitAt != null || mdx || mdy) p.poseAt = now;
+      p.wait = (p.wait ?? 0) + dt0;
+      if (still && now - p.poseAt > 3 && (frameNo + p.no) % (vu ? (p.lod === 2 ? 2 : 1) : 10)) continue;
+      const dt = Math.min(0.4, p.wait);
+      p.wait = 0;
       if (clip !== p.cur) {
         const first = !p.cur;
         play(p, clip);
@@ -677,11 +685,10 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       // zone cliquable : boîte de la pose, recalculée au changement d'attitude
       if (p.boxClip !== p.cur || p.boxAge++ > 120) {
         p.group.updateMatrixWorld(true);
-        box.setFromObject(p.obj, true);
-        p.hit.copy(box).expandByScalar(0.08);
+        p.hit.copy(boitePose(p, box)).expandByScalar(0.08);
         p.boxClip = p.cur; p.boxAge = 0;
-      } else if (movedBy[0] || movedBy[1] || lift) {
-        p.hit.translate(hitPt.set(movedBy[0], 0, movedBy[1]));
+      } else if (mdx || mdy) {
+        p.hit.translate(hitPt.set(mdx * k, 0, mdy * k));
       }
     }
     for (const [id, p] of people) if (!seen.has(id)) { scene.remove(p.group); people.delete(id); }
@@ -811,6 +818,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     dr = Math.atan2(Math.sin(dr), Math.cos(dr));
     o.rotation.y += dr * Math.min(1, dt * 8);
     play(a.p, anim, 0.35);
+    champ.suivre(a.p, o.position);
     a.p.mixer.update(dt * (anim === 'marche' || anim === 'porter_marche' ? Math.min(1.6, Math.max(0.6, a.spd / 52)) : 1));
   }
 
@@ -885,7 +893,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       let dr = p.yaw - p.obj.rotation.y;
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       p.obj.rotation.y += dr * Math.min(1, dt * 8);
-      p.mixer.update(dt * (w.phase === 'wait' ? 1 : w.spd / (3.2 / k) * 1.3));
+      if (champ.suivre(p, p.obj.position)) p.mixer.update(dt * (w.phase === 'wait' ? 1 : w.spd / (3.2 / k) * 1.3));
     }
   }
 
@@ -965,6 +973,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     if (keys.has('q')) camera.rotate(-dt * 1.4);
     if (keys.has('e')) camera.rotate(dt * 1.4);
     camera.sync();
+    champ.relever(camera.cam, canvas.height);
     for (const g of gyros) g.p.intensity = Math.max(0, Math.sin(now * 9 + g.phase)) ** 4 * 30;
     updateVictims(state, dt, now);
     updateCrew(dt, now, examined);

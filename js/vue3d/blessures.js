@@ -154,7 +154,7 @@ function surfacePoint(obj, anchor, dir, head) {
   return best;
 }
 function makeDecal(src, ci, radius, mat, offset) {
-  const g = src.geometry, pos = g.attributes.position, nor = g.attributes.normal;
+  const g = src.geometry.userData.lods?.[0] ?? src.geometry, pos = g.attributes.position, nor = g.attributes.normal;
   const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, idx = g.index;
   const sc = src.bindMatrix.getMaxScaleOnAxis() || 1;              // repère du maillage → mètres
   radius /= sc; offset /= sc;
@@ -195,7 +195,7 @@ function makeDecal(src, ci, radius, mat, offset) {
   const d = new THREE.SkinnedMesh(geo, mat);
   d.bind(src.skeleton, src.bindMatrix);
   d.position.copy(src.position); d.quaternion.copy(src.quaternion); d.scale.copy(src.scale);
-  d.frustumCulled = false;
+  d.boundingSphere = src.boundingSphere;
   d.renderOrder = 3;
   d.userData.decal = true;
   src.parent.add(d);

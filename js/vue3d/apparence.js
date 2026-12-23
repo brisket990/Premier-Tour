@@ -87,7 +87,8 @@ function zoneBas(o) {
   }
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) { const r = find(i); out[i] = sum[r] / cnt[r] > 0.3 ? 1 : 0; }
-  g.setAttribute('aBas', new THREE.BufferAttribute(out, 1));
+  const aBas = new THREE.BufferAttribute(out, 1);
+  for (const l of g.userData.lods ?? [g]) l.setAttribute('aBas', aBas);      // mêmes sommets à tous les niveaux de détail
 }
 
 const BAS = [null, null, null, [0.05, 0.05, 0.055], [0.3, 0.3, 0.32], [0.52, 0.44, 0.31], [0.27, 0.29, 0.19], [0.09, 0.11, 0.2]];
