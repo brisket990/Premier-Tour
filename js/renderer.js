@@ -27,7 +27,9 @@ export function createRenderer(canvas, camera, cfg) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      view3d.drawBadges(ctx, state);
+      const vs = view3d.victimStyle?.() ?? '3d';
+      if (vs !== '3d') drawVictims3D(state, timeSec, vs);
+      if (vs !== 'cartes') view3d.drawBadges(ctx, state);
       for (const draw of overlays) draw(ctx);
       const hv = state.ui.hoveredId != null ? state.victims.find((v) => v.id === state.ui.hoveredId) : null;
       if (hv) drawTooltip(ctx, hv, mouse, camera, state.ui.hoverNote);
@@ -68,7 +70,52 @@ export function createRenderer(canvas, camera, cfg) {
     if (hovered) drawTooltip(ctx, hovered, mouse, camera, state.ui.hoverNote);
   }
 
-  return { resize, render, addOverlay: (fn) => overlays.push(fn), set3D: (v) => { view3d = v; } };
+  // Vue 3D, victimes en cartes ou en personnages dessinés : les fonctions de
+  // dessin 2D sont reprises telles quelles, avec pour chaque victime une
+  // transformation locale du plan vers l'écran. Cartes : projection du sol
+  // autour de la victime (à plat, en perspective). Personnages : face à la
+  // caméra, à l'échelle de l'endroit. Du plus loin au plus près.
+  const hits = [];
+  function drawVictims3D(state, timeSec, mode) {
+    const draw = mode === 'cartes' ? drawCard : (spritesOn() ? drawSpriteVictim : drawFigure);
+    const list = [];
+    for (const v of state.victims) {
+      if (v.evac?.state === 'pma') continue;
+      const z = view3d.floorOf(v);
+      const [sx, sy] = camera.worldToScreen(v.x, v.y, z);
+      if (sx < -200 || sy < -200 || sx > camera.vw + 200 || sy > camera.vh + 200) continue;
+      const [ax, ay] = camera.worldToScreen(v.x + 10, v.y, z);
+      const [bx, by] = camera.worldToScreen(v.x, v.y + 10, z);
+      let m;
+      if (mode === 'cartes') m = [(ax - sx) / 10, (ay - sy) / 10, (bx - sx) / 10, (by - sy) / 10];
+      else { const s = Math.max(Math.hypot(ax - sx, ay - sy), Math.hypot(bx - sx, by - sy)) / 10; m = [s, 0, 0, s]; }
+      list.push({ v, sx, sy, m, top: v.id === state.ui.hoveredId });
+    }
+    list.sort((p, q) => (p.top - q.top) || (p.sy - q.sy));
+    hits.length = 0;
+    for (const it of list) {
+      const { v, sx, sy, m: [a, b, c, d] } = it;
+      ctx.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * (sx - a * v.x - c * v.y), dpr * (sy - b * v.x - d * v.y));
+      draw(ctx, v, it.top, timeSec);
+      if (v.sinus) drawSinusTag(ctx, v);
+      hits.push(it);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  /** Victime dessinée sous un point de l'écran (vue 3D, cartes ou personnages) */
+  function hit3D(sx, sy) {
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const { v, sx: ox, sy: oy, m: [a, b, c, d] } = hits[i];
+      const det = a * d - b * c;
+      if (Math.abs(det) < 1e-9) continue;
+      const ex = sx - ox, ey = sy - oy;                   // écran → plan (inverse de la transformation locale)
+      const wx = v.x + (d * ex - c * ey) / det, wy = v.y + (-b * ex + a * ey) / det;
+      if (hitVictim(v, wx, wy)) return v;
+    }
+    return null;
+  }
+
+  return { resize, render, hit3D, addOverlay: (fn) => overlays.push(fn), set3D: (v) => { view3d = v; if (v) v.hit2D = hit3D; } };
 }
 
 // ---------- Cartes ----------
@@ -235,14 +282,18 @@ export function pickVictim(state, wx, wy) {
   for (let i = state.victims.length - 1; i >= 0; i--) {
     const v = state.victims[i];
     if (v.evac?.state === 'pma') continue;
-    if (spritesOn()) { if (spriteHit(v, wx, wy)) return v; continue; }
-    const dx = wx - v.x;
-    const dy = wy - v.y;
-    const c = Math.cos(-v.rot);
-    const s = Math.sin(-v.rot);
-    const lx = dx * c - dy * s;
-    const ly = dx * s + dy * c;
-    if (Math.abs(lx) <= v.w / 2 && Math.abs(ly) <= v.h / 2) return v;
+    if (hitVictim(v, wx, wy)) return v;
   }
   return null;
+}
+/** Point (wx, wy) du plan sur la carte (tournée) ou le personnage dessiné de la victime */
+function hitVictim(v, wx, wy) {
+  if (spritesOn()) return spriteHit(v, wx, wy);
+  const dx = wx - v.x;
+  const dy = wy - v.y;
+  const c = Math.cos(-v.rot);
+  const s = Math.sin(-v.rot);
+  const lx = dx * c - dy * s;
+  const ly = dx * s + dy * c;
+  return Math.abs(lx) <= v.w / 2 && Math.abs(ly) <= v.h / 2;
 }

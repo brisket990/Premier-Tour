@@ -37,7 +37,8 @@ import { primeCinematic, playCinematic, musicCtl } from './cinematique.js';
 import { createMusic } from './musique.js';
 import { showControls } from './controls.js';
 import { setupMobile, setupCloseOnBackdrop } from './mobile.js';
-import { setupViewToggle } from './figures.js';
+import { setupViewToggle, setViewHandler } from './figures.js';
+import { getVictimStyle, setVictimStyle, nextVictimStyle, STYLE_LABEL, STYLE_BUTTON } from './victimes3d.js';
 import { loadSprites, spritesWanted } from './sprites.js';
 import { loadEquipes } from './equipes.js';
 import { countGame, showCounter } from './counter.js';
@@ -524,6 +525,20 @@ async function boot() {
       view3d = await mod3d.createScene3D({ scenario, plan, planImage, camera, mobile: isMobile(), team: !MPAP && !HOST ? team.team : null, nav: state.nav });
       renderer.set3D(view3d);
       document.body.classList.add('vue3d');
+      // victimes : modèles 3D, cartes ou personnages dessinés (Options, bouton du HUD, touche V)
+      const applyStyle = (s) => {
+        view3d.setVictimStyle(s);
+        document.body.classList.toggle('figures', s === 'pixel');   // (sans toucher au choix de la vue 2D)
+        if (s === 'pixel') loadSprites(true);
+        const nxt = nextVictimStyle(s);
+        for (const b of document.querySelectorAll('[data-view-toggle]')) {
+          b.textContent = STYLE_BUTTON[nxt];
+          b.title = `Victimes : ${STYLE_LABEL[s]} · bascule (touche V) : ${STYLE_LABEL[nxt]}`;
+        }
+      };
+      setViewHandler(() => setVictimStyle(nextVictimStyle()));
+      addEventListener('victimes3d', (e) => applyStyle(e.detail));
+      applyStyle(getVictimStyle());
     } catch (e) {
       console.error('Vue 3D : échec, retour au plan 2D', e);
       location.replace(location.pathname + (location.search ? location.search + '&' : '?') + '3d=0' + location.hash);

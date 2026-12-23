@@ -4,6 +4,7 @@
 // ============================================================
 
 import { CONFIG } from './config.js';
+import { getVictimStyle, setVictimStyle } from './victimes3d.js';
 import { scaledStock, describeStock } from './stock.js';
 import { probeServer, post, myPid, ROLES } from './multi.js';
 
@@ -182,6 +183,13 @@ export function showMenu(scenarios) {
   const real = $('menu-real');
   real.checked = store.get('smur.real') === '1';
   real.addEventListener('change', () => store.set('smur.real', real.checked ? '1' : '0'));
+
+  // ---------- aspect des victimes en vue 3D (mémorisé ; aussi bascule en jeu) ----------
+  const styleRadios = [...document.querySelectorAll('input[name="opt-victimes"]')];
+  const syncStyle = () => { const s = getVictimStyle(); for (const r of styleRadios) r.checked = r.value === s; };
+  syncStyle();
+  for (const r of styleRadios) r.addEventListener('change', () => { if (r.checked) setVictimStyle(r.value); });
+  addEventListener('victimes3d', syncStyle);
 
   // ---------- options d'ambiance (mémorisées) ----------
   const opts = {};

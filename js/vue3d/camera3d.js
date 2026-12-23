@@ -65,6 +65,7 @@ export class Camera3D extends Camera {
 
   setRay(sx, sy) {
     this.sync();
+    this.raySX = sx; this.raySY = sy;           // point d'écran visé (clic sur les victimes dessinées)
     this._ndc.set(sx / this.vw * 2 - 1, 1 - sy / this.vh * 2);
     this.ray.setFromCamera(this._ndc, this.cam);
     return this.ray;

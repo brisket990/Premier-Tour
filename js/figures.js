@@ -23,11 +23,15 @@ function defaultView() { return document.body.classList.contains('mobile') ? 'fi
 export function setView(view) {
   document.body.classList.toggle('figures', view === 'figures');
   try { localStorage.setItem(KEY, view); } catch { /* navigation privée */ }
+  if (alt) return;
   for (const b of document.querySelectorAll('[data-view-toggle]')) {
     b.textContent = view === 'figures' ? b.dataset.labelCards : b.dataset.labelFigures;
   }
 }
-export const toggleView = () => setView(figuresOn() ? 'cards' : 'figures');
+// vue 3D : la bascule passe d'un aspect des victimes à l'autre (modèles 3D, cartes, personnages)
+let alt = null;
+export function setViewHandler(fn) { alt = fn; }
+export const toggleView = () => (alt ? alt() : setView(figuresOn() ? 'cards' : 'figures'));
 export function setupViewToggle() {
   let saved = null;
   try { saved = localStorage.getItem(KEY); } catch { /* */ }

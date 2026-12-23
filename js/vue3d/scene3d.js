@@ -156,6 +156,7 @@ function clipFor(v) {
 export async function createScene3D({ scenario, plan, planImage, camera, mobile = false, team = null, nav = null }) {
   const k = camera.k;
   record3D(true);                            // intervenants en 3D (equipes.js note, la scène dessine)
+  let style = '3d';                          // victimes : modèles 3D, cartes ou personnages dessinés (js/victimes3d.js)
   const V = scenario.vue3d ?? null;          // décor modélisé (Blender) ; sinon relief extrudé depuis le plan
   const [relief, lum, lieu] = await Promise.all([
     V ? null : loadRelief(scenario.base + 'relief.png'),
@@ -632,7 +633,8 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       if (!p) { addVictim(v); p = people.get(v.id); }
       p.v = v;
       const gone = v.evac?.state === 'pma';
-      p.group.visible = !gone;
+      p.gone = gone;
+      p.group.visible = !gone && style === '3d';     // cartes ou personnages dessinés : dessinés par renderer.js
       if (gone) continue;
       // orientation : vers la marche, sinon fixe
       const mdx = v.x - p.last.x, mdy = v.y - p.last.y;
@@ -699,7 +701,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   function nearestVictim(x, y, maxD, test) {
     let best = null, bd = maxD;
     for (const p of people.values()) {
-      if (!p.group.visible || (test && !test(p.v))) continue;
+      if (p.gone || (test && !test(p.v))) continue;
       const d = Math.hypot(p.v.x - x, p.v.y - y);
       if (d < bd) { bd = d; best = p; }
     }
@@ -838,7 +840,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       const st = v.evac?.state;
       if (st !== 'loading' && st !== 'transport') continue;
       const p = people.get(v.id);
-      if (!p?.ready || !p.group.visible) continue;
+      if (!p?.ready || p.gone || style !== '3d') continue;
       const ax = bodyAxis(p);
       if (!ax) continue;
       keep.add(v.id);
@@ -889,6 +891,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
 
   // --- clic : rayon contre les boîtes des personnages ---
   camera.picker = (ray) => {
+    if (style !== '3d') return api.hit2D ? api.hit2D(camera.raySX, camera.raySY) : null;
     let best = null, bestD = Infinity;
     for (const p of people.values()) {
       if (!p.group.visible || !p.ready || p.hit.isEmpty()) continue;
@@ -1006,5 +1009,12 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     }
   }
 
-  return { render, drawBadges, resize, canvas, floorAt, scene, people, actors };
+  const api = {
+    render, drawBadges, resize, canvas, floorAt, scene, people, actors,
+    hit2D: null,                                 // renderer.js : victime dessinée sous un point de l'écran
+    victimStyle: () => style,
+    setVictimStyle: (s) => { style = s; },
+    floorOf: (v) => victimZ(nav, v) ?? floorAt(v.x, v.y),
+  };
+  return api;
 }

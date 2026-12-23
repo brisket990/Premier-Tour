@@ -34,9 +34,15 @@ export function spritesWanted() {
 }
 export const spritesOn = () => ready && document.body.classList.contains('figures');
 
-export async function loadSprites() {
-  if (!spritesWanted()) return;
-  for (const { id, sex, complet, age = 'adulte', scale = 1 } of SETS) {
+let loading = null;
+/** Charge les planches (démo ?sprites=1, ou force : choix « personnages dessinés » de la vue 3D) */
+export function loadSprites(force = false) {
+  if (!force && !spritesWanted()) return Promise.resolve();
+  return (loading ??= loadAll());
+}
+async function loadAll() {
+  // planches chargées en parallèle, rangées dans l'ordre de SETS (chaque victime garde son personnage)
+  const got = await Promise.all(SETS.map(async ({ id, sex, complet, age = 'adulte', scale = 1 }) => {
     try {
       const man = await fetch(`images/persos/${id}/sprites.json`).then((r) => r.json());
       const img = {};
@@ -52,9 +58,10 @@ export async function loadSprites() {
           const im = new Image(); im.onload = res; im.onerror = res; im.src = `images/persos/${id}/${p}.png`; img[p] = im;
         })));
       }
-      sets.push({ id, sex, complet, age, pxw: man.pxPerWorld / scale, img, size: man.poses });
-    } catch { /* planche absente */ }
-  }
+      return { id, sex, complet, age, pxw: man.pxPerWorld / scale, img, size: man.poses };
+    } catch { return null; /* planche absente */ }
+  }));
+  sets.push(...got.filter(Boolean));
   ready = sets.length > 0;
   if (ready && new URLSearchParams(location.search).get('sprites') === '1') setView('figures');   // lien de démo : directement en personnages
 }

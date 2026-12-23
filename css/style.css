@@ -556,6 +556,18 @@ body.mpap #evac-priority, body.mpap #evac-cancel, body.mpap .care-col h3.resc-ti
 .sw input:focus-visible + .sw-track { outline: 2px solid #5b6b8c; outline-offset: 2px; }
 .sw.off { opacity: .4; cursor: default; }
 
+/* ---------- Options : aspect des victimes (choix à trois) ---------- */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.seg label { cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: grid; justify-items: center; gap: 3px; padding: 9px 6px; border-radius: 10px; border: 1px solid var(--line);
+  background: #161a23; color: var(--muted); font-size: 12px; text-align: center; line-height: 1.2; transition: background .15s, border-color .15s, color .15s; }
+.seg b { font-size: 20px; font-weight: 400; }
+.seg label:hover span { background: #1b202b; color: var(--text); }
+.seg input:checked + span { border-color: var(--red); background: rgba(229,57,53,.12); color: var(--text); }
+.seg input:focus-visible + span { outline: 2px solid #5b6b8c; outline-offset: 2px; }
+.opts-note { color: var(--muted); font-size: 12px; padding: 2px 4px; }
+
 /* ---------- Options : accès à l'éditeur ---------- */
 .opts-tag { font-size: 10px; letter-spacing: .08em; padding: 1px 6px; border-radius: 6px; background: #2a2f3a; color: var(--muted); margin-left: 6px; vertical-align: 1px; }
 .opts-editor { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px; border-radius: 10px;
