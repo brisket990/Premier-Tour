@@ -241,9 +241,12 @@ async function boot() {
   const pxPerM = plan.w / (scenario.scale?.planWidthMeters ?? 50);
   const avoid = [scenario.evacuation?.pma, scenario.evacuation?.walkTo].filter(Boolean)
     .map((p) => ({ x: p[0] * plan.w, y: p[1] * plan.h, r: (scenario.evacuation.pmaClearMeters ?? 7) * pxPerM }));
+  // grille de navigation du lieu : les personnages contournent murs et obstacles, gardent leur étage
+  const nav = await loadNav(scenario, plan);
+  const sol = nav && scenario.placement === 'sol' ? (x, y) => nav.nodeAt(x, y, nav.topZ(x, y), 0.1) >= 0 : null;
   const placements = MPAP && authorized
-    ? placeMPAP(entries, zones, plan, card, rng, scenario, avoid.map((a) => ({ ...a, r: (scenario.mpap?.pmaClearMeters ?? 4) * pxPerM })))
-    : placeVictims(entries, zones, plan, card, CONFIG, rng, avoid);
+    ? placeMPAP(entries, zones, plan, card, rng, scenario, avoid.map((a) => ({ ...a, r: (scenario.mpap?.pmaClearMeters ?? 4) * pxPerM })), sol)
+    : placeVictims(entries, zones, plan, card, CONFIG, rng, avoid, sol);
   const zoneLabel = Object.fromEntries(zones.map((z) => [z.id, z.label]));
   const victims = entries.map((e, i) => {
     const v = createVictim(e, placements[i], { ...visuals[i], back: backThumb, ...card });
@@ -313,8 +316,7 @@ async function boot() {
     camera.clamp();
   }
 
-  // grille de navigation du lieu : les personnages contournent murs et obstacles, gardent leur étage
-  state.nav = await loadNav(scenario, plan);
+  state.nav = nav;
 
   // Équipe SMUR (périmètre d'action) et évacuation vers le PMA
   const team = createTeam(state, scenario, plan);

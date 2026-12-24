@@ -285,7 +285,7 @@ export function createNav(d, plan, scenario) {
         if (f > dist[n]) continue;
         const k = neighbours(n);
         for (let i = 0; i < k; i++) {
-          const m = nbBuf[i], nd = f + nbCost[i];
+          const m = nbBuf[i], nd = Math.fround(f + nbCost[i]);      // même précision que dist (Float32)
           if (nd < dist[m]) { dist[m] = nd; push(m, nd); }
         }
       }

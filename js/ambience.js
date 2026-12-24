@@ -63,7 +63,8 @@ export function createAmbience(state, camera, sound, opts) {
     let text = pick(LINES[kind]);
     // voix enregistrée selon le sexe de la victime, plus forte près de la lampe
     const sex = /^f/i.test(v.clinical?.sex ?? '') ? 'F' : /^h/i.test(v.clinical?.sex ?? '') ? 'H' : null;
-    const rec = sex && opts.sound && RECORDED[sex][kind];
+    const enfant = +v.clinical?.age < 14;                  // les voix enregistrées sont celles d'adultes
+    const rec = sex && !enfant && opts.sound && RECORDED[sex][kind];
     if (rec && Math.random() < RECORDED_SHARE && sound.voice) {
       const [file, line] = pick(rec);
       const [sx, sy] = camera.worldToScreen(v.x, v.y);

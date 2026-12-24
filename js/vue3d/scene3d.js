@@ -186,7 +186,8 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   const W = plan.w * k, H = plan.h * k;
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(W * 8, H * 8), new THREE.MeshStandardMaterial({ color: 0x07080b, roughness: 1 }));
   outside.rotation.x = -Math.PI / 2;
-  outside.position.set(W / 2, -0.03, H / 2);
+  // fond sombre sous le décor : plus bas que le plus bas des sols (plage en contrebas)
+  outside.position.set(W / 2, Math.min(0, ...(lum.sols ?? []).map((s) => (s.h ?? 0) * 1.4)) - 0.03, H / 2);
   outside.receiveShadow = true;
   scene.add(outside);
 
@@ -234,38 +235,80 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   // (scène, praticable, gradins, galeries ; escaliers en pente)
   const sols = lum.sols ?? [];
   const floorAt = (px, py) => {
-    let h = 0;
+    let h = null;                                           // (une plage peut être plus basse que 0)
     for (const s of sols) {
       if (!inPoly(px, py, s.poly)) continue;
       let v = s.h ?? 0;
       if (s.rampe) {
-        const r = s.rampe, t = Math.min(1, Math.max(0, (px - r.de[0]) / (r.a[0] - r.de[0])));
+        const r = s.rampe, t = Math.min(1, Math.max(0, ((r.axe === 'y' ? py : px) - r.de[0]) / (r.a[0] - r.de[0])));
         v = r.de[1] + (r.a[1] - r.de[1]) * t;
       }
-      if (v > h) h = v;
+      if (h == null || v > h) h = v;
     }
-    return h;
+    return h ?? 0;
   };
 
   // --- lumières ---
   const hemi = new THREE.HemisphereLight(0x9aa8d0, 0x2a2228, lieu ? (mobile ? 1.3 : 0.75) : (mobile ? 1.5 : 0.9));
+  hemi.intensity *= lum.ambiance?.ciel ?? 1;                // réglage propre au lieu
   scene.add(hemi);
   const moon = new THREE.DirectionalLight(0xa8b8ff, mobile ? 0.8 : 0.5);
   moon.position.set(W * 0.3, 40, H * 1.2);
   moon.target.position.set(W / 2, 0, H / 2);
+  moon.intensity *= lum.ambiance?.lune ?? 1;
   scene.add(moon, moon.target);
 
   const glowMat = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
   const gyros = [];                                         // gyrophares : clignotent dans render()
   // nombre de lumières limité (chaque lampe coûte sur chaque pixel)
   const budget = { exit: mobile ? 0 : 4, scene: mobile ? 2 : 6, bar: mobile ? 1 : 3, hall: mobile ? 1 : 3, chaud: mobile ? 0 : 3,
-    applique: mobile ? 0 : 4, rue: mobile ? 1 : 2, gyro: mobile ? 2 : 4, enseigne: 1, pma: 1, regie: 0 };
+    applique: mobile ? 0 : 4, rue: mobile ? 1 : 2, gyro: mobile ? 2 : 4, enseigne: 1, pma: 1, regie: 0,
+    secours: mobile ? 2 : 6, neon: mobile ? 1 : 3, phare: mobile ? 0 : 1, feu: 1, guirlande: mobile ? 1 : 3, globe: mobile ? 2 : 6 };
   const used = {};
   const take = (t) => (used[t] = (used[t] ?? 0) + 1) <= (budget[t] ?? 0);
   const POINT = {            // couleur, intensité, portée
     exit: [0x30ff70, 2.5, 4], bar: [0xffa050, 10, 8], hall: [0xfff0dd, 8, 10], chaud: [0xffc080, 4, 5],
     applique: [0xffb070, 5, 7], rue: [0xffb060, 40, 20], enseigne: [0xff2010, 12, 9], pma: [0xffffff, 10, 9], regie: [0x5080ff, 3, 4],
+    secours: [0xff2a18, 9, 9], neon: [0xdcecff, 12, 9], phare: [0xfff0cc, 6, 7], feu: [0xff7a20, 5, 6], guirlande: [0xffc070, 7, 8],
+    globe: [0xffd6a0, 34, 17],
   };
+  const feux = [], fumees = [];                             // flammes résiduelles (vacillent), nappes de fumée (dérivent)
+  // fumée : quelques grandes taches floues qui montent et tournent lentement
+  let texFumee = null;
+  function ajouterFumee(l, x, z) {
+    if (!texFumee) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      for (let i = 0; i < 26; i++) {
+        const a = hash('a' + i) * 6.28, d = hash('d' + i) * 34, r = 14 + hash('r' + i) * 22;
+        const cx = 64 + Math.cos(a) * d, cy = 64 + Math.sin(a) * d;
+        const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+        gr.addColorStop(0, 'rgba(255,255,255,0.13)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      }
+      texFumee = new THREE.CanvasTexture(c);
+    }
+    for (let i = 0; i < (mobile ? 1 : 3); i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFumee, color: 0x4c4a4a, transparent: true, opacity: 0, depthWrite: false, rotation: hash(l.x + 'f' + i) * 6.28 }));
+      s.scale.setScalar((l.r ?? 2) * 2);
+      s.raycast = () => {};                                 // ne gêne pas les clics
+      scene.add(s);
+      fumees.push({ s, x, z, h: l.h ?? 2, r: l.r ?? 2, t: i / 3 + hash(l.y + 'p' + i) * 0.2, v: (hash(l.x + 'v' + i) - 0.5) * 0.12 });
+    }
+  }
+  function animerAmbiance(now, dt) {
+    for (const f of feux) f.p.intensity = f.i * (0.7 + 0.3 * Math.sin(now * 11) * Math.sin(now * 7.3 + 1) + 0.15 * Math.sin(now * 23));
+    for (const f of fumees) {
+      f.t = (f.t + dt / 14) % 1;
+      const t = f.t;
+      f.s.position.set(f.x + f.v * t * 10, f.h + t * 1.6, f.z + f.v * t * 6);
+      f.s.scale.setScalar(f.r * (1.5 + t * 1.3));
+      f.s.material.rotation += f.v * dt;
+      f.s.material.opacity = Math.sin(Math.PI * t) * 0.5;
+    }
+  }
+
   for (const l of lum.lumieres ?? []) {
     const x = l.x * k, z = l.y * k;
     if (!lieu && l.type === 'exit') {
@@ -299,12 +342,15 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       p.position.set(x, (l.h ?? 2) + 0.3, z);
       scene.add(p);
       gyros.push({ p, phase: hash(l.x + ':' + l.y) * 6.28 });
+    } else if (l.type === 'fumee') {
+      ajouterFumee(l, x, z);
     } else if (POINT[l.type] && lieu) {
       if (!take(l.type)) continue;
       const [c, i, d] = POINT[l.type];
       const p = new THREE.PointLight(c, i * (l.i ?? 1), d, 1.6);
       p.position.set(x, l.h ?? (l.type === 'rue' ? 5.5 : 2.6), z);
       scene.add(p);
+      if (l.type === 'feu') feux.push({ p, i });
     }
   }
 
@@ -432,8 +478,10 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       Object.assign(p, instantiate(gltf));
       p.obj.userData.model = mid;
       varier(p.obj, v.id);                       // couleurs du haut, du pantalon, des cheveux propres à la victime
-      // léger écart de taille entre personnes
-      p.obj.scale.setScalar(0.94 + hash(v.id + 's') * 0.1);
+      // léger écart de taille entre personnes ; un enfant a la taille de son âge (modèles : 10 ans, 1,38 m)
+      const age = +v.clinical?.age;
+      const enfant = age > 0 && age < 14 ? (0.86 + (Math.max(1, age) - 2) * 0.0645) / 1.38 : 1;
+      p.obj.scale.setScalar((0.94 + hash(v.id + 's') * 0.1) * enfant);
       g.add(p.obj);
       p.ready = true;
     }).catch((e) => console.warn('Personnage 3D indisponible :', e));
@@ -975,6 +1023,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     camera.sync();
     champ.relever(camera.cam, canvas.height);
     for (const g of gyros) g.p.intensity = Math.max(0, Math.sin(now * 9 + g.phase)) ** 4 * 30;
+    animerAmbiance(now, dt);
     updateVictims(state, dt, now);
     updateCrew(dt, now, examined);
     updateWalkers(walkers, dt);

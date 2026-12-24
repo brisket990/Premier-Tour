@@ -9,7 +9,7 @@
 
 const RANK = { BLACK: 0, RED: 1, YELLOW: 2, GREEN: 3 };
 
-export function placeMPAP(entries, zones, plan, card, rng, scenario, avoid = []) {
+export function placeMPAP(entries, zones, plan, card, rng, scenario, avoid = [], sol = null) {
   const M = { entrance: scenario.team?.start ?? [0.5, 0.9], hiddenShare: 0.1, jitter: 0.5, deadSpacing: 0.28, spacing: 0.95, deadBand: 0.09, ...(scenario.mpap ?? {}) };
   const E = { x: M.entrance[0] * plan.w, y: M.entrance[1] * plan.h };
 
@@ -17,11 +17,12 @@ export function placeMPAP(entries, zones, plan, card, rng, scenario, avoid = [])
   const rects = zones.flatMap((z) => z.rects.map(([x, y, w, h]) => ({ z: z.id, x: x * plan.w, y: y * plan.h, w: w * plan.w, h: h * plan.h })));
   const area = rects.reduce((a, r) => a + r.w * r.h, 0);
   const cand = [];
-  for (let i = 0; i < 9000; i++) {
+  for (let i = 0; i < (sol ? 18000 : 9000); i++) {
     let k = rng.next() * area;
     const r = rects.find((q) => (k -= q.w * q.h) <= 0) ?? rects[0];
     const x = r.x + card.w * 0.4 + rng.next() * Math.max(0, r.w - card.w * 0.8);
     const y = r.y + card.h * 0.4 + rng.next() * Math.max(0, r.h - card.h * 0.8);
+    if (sol && !sol(x, y)) continue;
     if (avoid.some((a) => Math.hypot(a.x - x, a.y - y) < a.r)) continue;
     cand.push({ x, y, z: r.z, d: Math.hypot(x - E.x, y - E.y) });
   }
