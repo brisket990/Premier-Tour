@@ -11,6 +11,7 @@
 import { TRIAGE, STATUS } from './config.js';
 import { woundsOf } from './wounds.js';
 import { posture, setView } from './figures.js';
+import { sansMembres } from './amputation.js';
 
 // complet : toutes les planches (positions, couverture, O2, brancards, housse). Les jeux incomplets ne servent qu'aux passants de l'intro.
 const SETS = [{ id: 'p1', sex: 'F', complet: true }, { id: 'p2', sex: 'M', complet: true }, { id: 'p3', sex: 'F', complet: true }, { id: 'p4', sex: 'M', complet: true }, { id: 'p5', sex: 'F', complet: true }, { id: 'p6', sex: 'M', complet: true }, { id: 'p7', sex: 'F', complet: true },
@@ -211,7 +212,8 @@ export function drawSpriteVictim(ctx, v, hovered, t) {
   const set = setOf(v);
   const pose = poseOf(v, t, set);
   const { p, map } = pose;
-  const im = set.img[p], sz = set.size[p], q = set.pxw;
+  let im = set.img[p];
+  const sz = set.size[p], q = set.pxw;
   if (!im?.complete || !sz) return;
   let flip = hash(v.id + 'f') % 2 === 1;
   if (pose.walk) {                                  // regarde dans le sens de la marche (planche : de profil vers la droite)
@@ -244,9 +246,23 @@ export function drawSpriteVictim(ctx, v, hovered, t) {
 
   // sol : flaque, cercle de tri, état critique
   const marks = [];
+  let list = []; try { list = woundsOf(v); } catch { /* */ }
+  // membre amputé : effacé au-delà de la plaie, moignon au bout
+  let bouts = null;
+  if (list.some((m) => m.kind === 'amput')) {
+    const amp = list.filter((m) => m.kind === 'amput').map((m) => ({ m, near: m.side ? (m.side === 'R') === !flip : true,
+      panse: (v.careLog ?? []).some((c) => c.w === m.i && (c.action === 'compressive' || c.action === 'hemostatic')) }));
+    // relevé fait sur la pose « sans rien », ou sur la même pose sous couverture (dessinée autrement)
+    const ref = /_couv/.test(p) ? p.replace(/_o2$/, '') : pose.base ?? p, rs = set.size[ref];
+    const B = ref !== pose.base && pose.pos && rs ? { x: (mx0 + (rs.ox ?? 0) - x0) * q, y: ((rs.oy ?? 0) - rs.h / q - y0) * q, w: rs.w, h: rs.h }
+      : { x: (mx0 - x0) * q, y: (my0 - y0) * q, w: mw * q, h: mh * q };
+    const r = sansMembres(im, ref, `${set.id}/${p}`, B, amp);
+    im = r.im; bouts = r.bouts;
+  }
   if (map) {
-    let list = []; try { list = woundsOf(v); } catch { /* */ }
     for (const m of list) {
+      const bt = bouts?.get(m);
+      if (bt) { marks.push({ m, x: x0 + bt[0] / q, y: y0 + bt[1] / q, coupe: true }); continue; }
       const s = spot(map, m, !flip);
       if (!s) continue;
       let [fx, fy] = s;
@@ -286,7 +302,8 @@ export function drawSpriteVictim(ctx, v, hovered, t) {
   // plaies (taches de sang « pixel », taille fixe à l'écran minimum pour rester visibles de loin)
   const z = Math.max(1, Math.abs(ctx.getTransform().a) / sc);    // zoom courant
   const u = Math.max(1, 1.6 / z) ;
-  for (const { m, x, y } of marks) {
+  for (const { m, x, y, coupe } of marks) {
+    if (coupe) continue;                              // moignon déjà dessiné
     const bleed = BLEED.has(m.kind);
     const r = (m.big || m.bad ? 2.6 : 1.9) * u;
     let seed = hash(v.id + m.region + (m.side ?? ''));

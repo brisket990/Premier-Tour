@@ -271,25 +271,29 @@ function makeAmputation(obj, R, m) {
   const s = m.side === 'R' ? '_r' : '_l';
   const bone = obj.getObjectByName(c[0] + s), gone = obj.getObjectByName(c[2] + s);
   if (!bone || !gone || !R.get(c[0] + s) || !R.get(c[2] + s)) return null;
-  // rayon du membre au bout coupé
-  const A = R.get(c[0] + s), B = R.get(c[2] + s);
-  const end = new THREE.Vector3().lerpVectors(A, B, c[1]), axis = v1.subVectors(B, A).normalize().clone();
-  let rad = 0;
+  // Le membre raccourci se referme sur son articulation (l'os d'après est réduit à rien) : le moignon est
+  // un dôme centré un peu avant, à la largeur qu'a la peau à cet endroit.
+  const A = R.get(c[0] + s), B = R.get(c[2] + s), axis = v1.subVectors(B, A).clone(), L = axis.length(), back = 0.12;
+  axis.normalize();
+  const rs = [];
   obj.traverse((o) => {
     if (!o.isSkinnedMesh || o.userData.decal || SKIP.test(o.name) || /hair/i.test(o.name)) return;
-    const pos = o.geometry.attributes.position;
+    const pos = o.geometry.attributes.position, sk = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+    const ib = o.skeleton.bones.findIndex((q) => q.name === bone.name), ig = o.skeleton.bones.findIndex((q) => q.name === gone.name);
     for (let i = 0; i < pos.count; i++) {
-      v3.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix).sub(end);
+      let wb = 0, wg = 0;                             // sommets de ce membre seulement (pas l'autre jambe)
+      for (let j = 0; j < 4; j++) { const q = sk.getComponent(i, j); if (q === ib) wb += sw.getComponent(i, j); else if (q === ig) wg += sw.getComponent(i, j); }
+      if (wb + wg < 0.5) continue;
+      v3.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix).sub(B).multiplyScalar(wb / (wb + wg));
       const al = v3.dot(axis);
-      if (Math.abs(al) > 0.03) continue;
-      const r = v3.addScaledVector(axis, -al).length();
-      if (r < 0.12 && r > rad) rad = r;
+      if (Math.abs(al + back * L) < 0.02) rs.push(v3.addScaledVector(axis, -al).length());
     }
   });
-  rad = Math.max(0.03, Math.min(0.08, rad || 0.045)) * 1.05;
+  rs.sort((p, q) => p - q);
+  const rad = Math.max(0.022, Math.min(0.085, rs[Math.floor(rs.length * 0.8)] ?? 0.04));
   const cap = new THREE.Mesh(stumpGeo, stumpMat);
-  cap.position.copy(gone.position);               // au bout de l'os raccourci (repère de l'os, mis à l'échelle avec lui)
-  cap.scale.set(rad * 0.95, rad * 0.4 / c[1], rad * 0.95);
+  cap.position.copy(gone.position).multiplyScalar(1 - back);   // repère de l'os, mis à l'échelle avec lui
+  cap.scale.set(rad * 1.05, Math.max(rad * 0.85 / c[1], back * L * 1.35), rad * 1.05);
   bone.add(cap);
   return { bone, len: c[1], gone, cap, i: m.i };
 }
