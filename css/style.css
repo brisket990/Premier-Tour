@@ -20,7 +20,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 #board.hovering { cursor: pointer; }
 
 /* ---------- HUD ---------- */
-#hud { position: fixed; top: 12px; right: 12px; display: flex; gap: 10px; align-items: flex-start; user-select: none; }
+#hud { position: fixed; top: 12px; right: 12px; display: flex; gap: 10px; align-items: flex-start; user-select: none; pointer-events: none; }   /* le vide autour des colonnes laisse passer la souris vers la carte */
+#hud > * { pointer-events: auto; }
 .hud-col { width: 262px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
   max-height: calc(100vh - 24px); overflow-y: auto; }
 .hud-block + .hud-block { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
