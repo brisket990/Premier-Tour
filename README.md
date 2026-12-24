@@ -111,6 +111,7 @@ Le jeu ne s'ouvre pas en double-cliquant sur `index.html` : le navigateur doit l
 - **Sons** : ambiance de salle, alarme, sirènes, radio et voix de victimes enregistrées (`sons/bruitages/`, `sons/voix/victimes/`, musique `sons/musique/`), avec repli sur la synthèse si un fichier manque.
 
 <p align="center"><img src="docs/apercu-3d/2-fosse.jpg" width="49%" alt="Vue 3D : la fosse"> <img src="docs/apercu-3d/3-equipe-smur.jpg" width="49%" alt="Vue 3D : l'équipe SMUR auprès d'une victime"></p>
+<p align="center"><img src="docs/apercu-3d/metro.jpg" width="49%" alt="Vue 3D : la station et la voiture éventrée"> <img src="docs/apercu-3d/nice.jpg" width="49%" alt="Vue 3D : la promenade, le carrousel et la plage"></p>
 <p align="center"><img src="docs/apercu-3d/intervenants.jpg" width="98%" alt="Les six intervenants en 3D, de face et de dos : médecin, infirmière, ambulancier, pompier, secouristes Croix-Rouge et Protection civile"></p>
 - Multijoueur : un petit serveur Python sur le PC du formateur, les joueurs se connectent par le navigateur.
 
