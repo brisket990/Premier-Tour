@@ -7,6 +7,7 @@
 //  décédée se tait… mais son téléphone peut sonner.
 
 import { CONFIG } from './config.js';
+import { victimZ } from './nav.js';
 
 const LINES = {
   talk: ['Aidez-moi !', 'Par ici !', "J'ai mal…", 'Je saigne !', 'Ne me laissez pas !', "S'il vous plaît…",
@@ -46,6 +47,7 @@ function voiceOf(v) {
 }
 
 export function createAmbience(state, camera, sound, opts) {
+  const sol = (v) => victimZ(state.nav, v) ?? 0;       // hauteur du sol sous la bulle (quai, couloir, plage…)
   const A = CONFIG.ambience;
   const bubbles = [];   // { v, text, kind, born, life, phone? }
   let nextTalk = 2000;
@@ -67,7 +69,7 @@ export function createAmbience(state, camera, sound, opts) {
     const rec = sex && !enfant && opts.sound && RECORDED[sex][kind];
     if (rec && Math.random() < RECORDED_SHARE && sound.voice) {
       const [file, line] = pick(rec);
-      const [sx, sy] = camera.worldToScreen(v.x, v.y);
+      const [sx, sy] = camera.worldToScreen(v.x, v.y, sol(v));
       const d = Math.hypot(sx - opts.mouse.x, sy - opts.mouse.y);
       const onScreen = sx > 0 && sx < camera.vw && sy > 0 && sy < camera.vh;
       if (sound.voice(file, { gain: (0.15 + 0.75 * Math.exp(-d / 380)) * (onScreen ? 1 : 0.45), pan: (sx - camera.vw / 2) / (camera.vw / 2) })) text = line;
@@ -95,7 +97,7 @@ export function createAmbience(state, camera, sound, opts) {
         bubbles.splice(i, 1);
       } else if (b.ringer) {
         // volume selon la distance à la lampe de poche, panoramique selon la position à l'écran
-        const [sx, sy] = camera.worldToScreen(b.v.x, b.v.y);
+        const [sx, sy] = camera.worldToScreen(b.v.x, b.v.y, sol(b.v));
         const d = Math.hypot(sx - opts.mouse.x, sy - opts.mouse.y);
         const onScreen = sx > 0 && sx < camera.vw && sy > 0 && sy < camera.vh;
         const vol = (0.12 + 0.88 * Math.exp(-d / 420)) * (onScreen ? 1 : 0.5);
@@ -119,7 +121,7 @@ export function createAmbience(state, camera, sound, opts) {
     const now = state.clock.elapsedMs;
     const placed = [];   // rectangles déjà dessinés : on empile au lieu de superposer
     for (const b of [...bubbles].sort((a, c) => a.born - c.born)) {
-      const [sx, sy0] = camera.worldToScreen(b.v.x, b.v.y - b.v.h * 0.55);
+      const [sx, sy0] = camera.worldToScreen(b.v.x, b.v.y - b.v.h * 0.55, sol(b.v));
       if (sx < -150 || sx > camera.vw + 150 || sy0 < -80 || sy0 > camera.vh + 80) continue;
       const w = bubbleWidth(ctx, b), h = 34;
       let sy = sy0;

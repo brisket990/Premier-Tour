@@ -50,9 +50,9 @@ CAR_Y = (18.62, 21.42)
 VOITURES = dict(tete=(10.0, 36.0), epicentre=(36.4, 62.2), arriere=(62.6, 88.0))
 BOMBE = (54.0, 20.6)
 BAIES = [(5.4, 8.4), (20.0, 22.0), (30.0, 32.0), (39.2, 41.6), (50.0, 52.0), (60.0, 62.0), (69.0, 71.0)]
-DEPART = (5.0, 4.8)
-PMA = (12.5, 4.7)
-REGROUPEMENT = (70.0, 4.8)
+DEPART = (19.4, 5.2)                         # en haut de l'escalier : les valides passent devant l'équipe puis continuent vers le PRV
+PMA = (13.2, 4.9)
+PRV = (5.4, 4.9)                             # juste à côté du PMA, au bout du couloir ouest
 
 
 # ---------------------------------------------------------------- textures
@@ -405,7 +405,7 @@ def construire():
         sortie_h=material('panneau_sortie', tex=tex_panneau(['Sortie'], 512, 128, (18, 52, 128), (255, 255, 255), 'p_sortie.png', [76], 'haut'), rough=0.4),
         corres_g=material('panneau_corres', tex=tex_panneau(['Correspondance'], 768, 128, (235, 235, 230), (18, 52, 128), 'p_corres.png', [66], 'gauche'), rough=0.4),
         pma_p=material('panneau_pma', tex=tex_panneau(['PMA', 'Poste médical avancé'], 512, 256, (240, 240, 236), (190, 24, 20), 'p_pma.png', [120, 38]), rough=0.5),
-        impl_p=material('panneau_impliques', tex=tex_panneau(['REGROUPEMENT', 'DES IMPLIQUÉS'], 640, 256, (240, 240, 236), (18, 110, 60), 'p_impl.png', [66, 66]), rough=0.5),
+        prv_p=material('panneau_prv', tex=tex_panneau(['PRV', 'Point de regroupement des victimes'], 512, 256, (240, 240, 236), (18, 110, 60), 'p_prv.png', [120, 26]), rough=0.5),
         horaires=material('horaires', tex=tex_panneau(['1  .............  à quai', '2  .............  00', '3  .............  08'], 640, 256, (14, 14, 16), (240, 150, 30), 'horaires.png', [38, 38, 38]),
                           emit=(1, 1, 1), strength=0.5),
         baes=material('baes_sortie', tex=tex_lettres('SORTIE', 256, 96, (255, 255, 255), (20, 150, 60), name='sortie.png'), emit=(1, 1, 1), strength=3.0),
@@ -522,14 +522,14 @@ def construire():
         box(M['faience'], a, y1, b, y1 + 0.12, HZ, haut_n + 0.03, uv=1.4)
         tube(M['chrome'], (a + 0.1, y1 - 0.08, HZ + 0.88), (b - 0.1, y1 - 0.08, HZ + 0.88), 0.022, n=7)
     k = 0
-    for x in (17.5, 25.5, 31.0, 36.0, 44.5, 49.5, 61.0, 77.5, 82.0):          # affiches des couloirs
+    for x in (19.6, 25.5, 31.0, 36.0, 44.5, 49.5, 61.0, 77.5, 82.0):          # affiches des couloirs
         box(M['cadre'], x - 1.36, y0 + 0.02, x + 1.36, y0 + 0.07, HZ + 0.45, HZ + 2.45)
         affiche_sud(M['reclames'], x - 1.3, x + 1.3, HZ + 0.5, HZ + 2.4, y0 + 0.075, k % 4)
         k += 1
     for x, m in ((21.5, 'sortie_h'), (28.3, 'corres_g'), (56.5, 'sortie_h'), (53.0, 'corres_g')):
         affiche_sud(M[m], x - 0.95, x + 0.95, 5.35, 5.8, y0 + 0.09)
-    affiche_sud(M['pma_p'], 11.4, 13.6, HZ + 1.2, HZ + 2.3, y0 + 0.08)
-    affiche_sud(M['impl_p'], 68.6, 71.4, HZ + 1.15, HZ + 2.27, y0 + 0.08)
+    affiche_sud(M['pma_p'], 12.1, 14.3, HZ + 1.2, HZ + 2.3, y0 + 0.08)
+    affiche_sud(M['prv_p'], 4.3, 6.5, HZ + 1.2, HZ + 2.3, y0 + 0.08)
     # machines à billets, guichet, lignes de contrôle au bout est
     for x in (33.0, 34.0, 46.6, 47.6):
         rbox(M['guichet'], (x, y0 + 0.42), (1, 0), 0.4, 0.32, HZ, HZ + 1.75, r=0.05, b=0.04, seg=2)
@@ -542,14 +542,13 @@ def construire():
         box(M['neon'] if allume else M['neon_mort'], x - 0.75, 4.62, x + 0.75, 4.74, 6.0, 6.08, bottom=True)
         if allume and x not in (9.0,):
             lum.append({'type': 'neon', 'x': x, 'y': 4.7, 'h': 5.9})
-    # PMA dans le couloir ouest, regroupement dans le couloir est
-    poste_medical(M, 9.0, 2.2, 16.2, 6.6, HZ, lum)
-    for x in (66.5, 67.7, 68.9, 72.0, 73.2):                                  # bancs du regroupement
+    # PRV et PMA côte à côte dans le couloir ouest
+    poste_regroupement(M, 2.5, 2.2, 8.3, 6.6, HZ, lum)
+    poste_medical(M, 9.4, 2.2, 16.6, 6.6, HZ, lum)
+    for x in (66.5, 67.7, 68.9, 72.0, 73.2):                                  # bancs du couloir est
         rbox(M['banc_bleu'], (x, y0 + 0.55), (1, 0), 0.5, 0.22, HZ + 0.4, HZ + 0.46, r=0.05, b=0.02, seg=2)
         for dx in (-0.4, 0.4):
             tube(M['alu'], (x + dx, y0 + 0.55, HZ), (x + dx, y0 + 0.55, HZ + 0.4), 0.025, n=6)
-    caisse(M, 74.6, 2.4, HZ, 'caisse_bleue')
-    caisse(M, 75.4, 2.4, HZ, 'caisse_rouge')
 
     # ---- mobilier du quai 1
     noms = [13.5, 31.0, 45.0, 67.5]
@@ -785,7 +784,7 @@ def scenario():
     labels = {'escalier_gauche': 'Escalier ouest', 'escalier_droit': 'Escalier est', 'voiture_tete': 'Voiture de tête'}
 
     def plus(sc):
-        sc['evacuation']['walkTo'] = rel(*REGROUPEMENT)
+        sc['evacuation']['walkTo'] = rel(*PRV)
         sc['mpap']['entrance'] = rel(*BOMBE)
         sc['placement'] = 'sol'                 # victimes posées sur les sols praticables (js/placement.js)
         sc['_comment'] = ('Description publique du scénario (aucune donnée clinique). Les fiches et le tri attendu sont chiffrés à part par '
@@ -799,9 +798,9 @@ LEGENDES = [
     (24.0, 15.4, 'QUAI 1', 40, PALE), (40.0, 30.0, 'QUAI 2', 40, PALE), (30.0, 25.4, 'VOIE 2', 28, PALE),
     (26.0, 10.6, 'ESCALIER', 20, SOMBRE, 90), (60.0, 10.6, 'ESCALIER', 20, SOMBRE, 90),
     (30.0, 5.0, 'COULOIR OUEST', 32, SOMBRE), (61.0, 5.0, 'COULOIR EST', 32, SOMBRE),
-    (12.6, 6.1, 'PMA', 34, (20, 20, 20, 255)), (70.0, 6.6, 'IMPLIQUÉS', 28, (150, 255, 180, 240)),
+    (12.4, 6.1, 'PMA', 34, (20, 20, 20, 255)), (6.0, 6.1, 'PRV', 34, PALE),
     (2.0, 25.4, 'TUNNEL', 24, PALE, 90), (86.6, 25.4, 'TUNNEL', 24, PALE, 90),
-    (4.2, 6.6, 'ARRIVÉE', 22, SOMBRE),
+    (19.0, 6.9, 'ARRIVÉE', 22, SOMBRE),
 ]
 
 

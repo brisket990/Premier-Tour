@@ -52,7 +52,7 @@ De 15 à 150 victimes, tirées au hasard à chaque partie — ou rejouez exactem
 - **Trier** — un clic sur la case UD / UA / UR / Impliqué de la fiche, ou les touches 1 à 4.
 - **Gestes ciblés** — cliquez la blessure sur la silhouette : garrot, pansement compressif ou hémostatique, pansement 3 côtés, exsufflation… sur *cette* plaie. Plus positions d'attente, couverture, oxygène.
 - **Constantes** — pouls, fréquence respiratoire, SpO2, tension : chaque mesure prend du temps.
-- **Évacuer** — à pied vers le regroupement des impliqués, ou demande de brancardage (normale ou prioritaire) ; les équipes de brancardage arrivent progressivement et **se fatiguent**.
+- **Évacuer** — à pied vers le PRV (point de regroupement des victimes), ou demande de brancardage (normale ou prioritaire) ; les équipes de brancardage arrivent progressivement et **se fatiguent**.
 - **Coordonner les renforts** — VSAV déjà sur place qui signale les UA, secouristes à poster auprès d'une victime, équipes SMUR de renfort à orienter par secteur, VL LOG qui réapprovisionnent le sac.
 
 <div align="center">

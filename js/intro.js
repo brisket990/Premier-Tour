@@ -53,7 +53,7 @@ export function createIntro(state, scenario, plan, { team, pma, cri = null, came
         spd: speed * (0.75 + Math.random() * 0.5), tilt: (Math.random() - 0.5) * 0.3, seed: Math.random() * 10,
       });
     }
-    amb?.say?.({ x: T.x, y: T.y, h: 40 }, C.text, 'shout', 6500);
+    amb?.say?.({ x: T.x, y: T.y, z: T.z, h: 40 }, C.text, 'shout', 6500);
     if (voice) speak(C.text);
     logEvent(state, 'walkers-call', { count: n });
   }

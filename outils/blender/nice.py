@@ -46,9 +46,9 @@ PORCHE = (14.5, 27.5)
 CARROUSEL, KIOSQUE = (66.5, 40.4), (78.0, 40.6)
 CAMION = (87.0, 34.6)
 ESCALIERS = [(23.0, 26.5), (52.0, 55.5)]     # (bas, haut) le long du mur ; palier à l'est
-DEPART = (10.6, 9.6)
+DEPART = (12.0, 11.4)                        # au coin de la rue : les valides passent devant l'équipe puis continuent vers le PRV
 PMA = (21.0, 5.0)
-REGROUPEMENT = (93.0, 5.4)
+PRV = (11.0, 4.4)                            # rue de l'ouest, contre le porche du PMA
 
 
 # ---------------------------------------------------------------- textures
@@ -615,7 +615,7 @@ def construire():
         trace=material('trace_pneu', (0.03, 0.026, 0.025), rough=1.0),
         ruban=material('rubalise', tex=P(['POLICE  POLICE'], 512, 48, (240, 240, 236), (190, 24, 20), 'rubalise_n.png', [36]), rough=0.6),
         pma_p=material('panneau_pma', tex=P(['PMA', 'Poste médical avancé'], 512, 256, (240, 240, 236), (190, 24, 20), 'p_pma.png', [120, 38]), rough=0.5),
-        impl_p=material('panneau_impliques', tex=P(['REGROUPEMENT', 'DES IMPLIQUÉS'], 640, 256, (240, 240, 236), (18, 110, 60), 'p_impl.png', [66, 66]), rough=0.5),
+        prv_p=material('panneau_prv', tex=P(['PRV', 'Point de regroupement des victimes'], 512, 256, (240, 240, 236), (18, 110, 60), 'p_prv.png', [120, 26]), rough=0.5),
         ens_a=material('enseigne_a', tex=P(['CAFÉ DES MOUETTES'], 1024, 128, (28, 60, 46), (250, 214, 130), 'e_a.png', [78]), rough=0.5, emit=(1, 1, 1), strength=0.8),
         ens_b=material('enseigne_b', tex=P(['BRASSERIE DU LARGE'], 1024, 128, (120, 26, 24), (252, 226, 160), 'e_b.png', [76]), rough=0.5, emit=(1, 1, 1), strength=0.8),
         ens_c=material('enseigne_c', tex=P(['HÔTEL BELLE-RIVE'], 1024, 128, (24, 44, 92), (250, 240, 214), 'e_c.png', [82]), rough=0.5, emit=(1, 1, 1), strength=0.8),
@@ -960,17 +960,12 @@ def porche(M, lum):
     box(M['noir'], 19.6, 0.42, 22.4, 0.5, 1.3, 2.75)
     affiche_sud(M['pma_p'], 19.7, 22.3, 1.35, 2.7, 0.51)
     poste_medical(M, 16.0, 0.9, 26.0, 6.6, z, lum)
-    # regroupement des impliqués, rue de l'est
-    for x in (89.4, 96.0):
-        tube(M['alu'], (x, 1.4, 0), (x, 1.4, 2.4), 0.03, n=6)
-    box(M['blanc'], 90.9, 0.9, 94.1, 0.96, 1.2, 2.5, bottom=True)
-    affiche_sud(M['impl_p'], 91.0, 94.0, 1.25, 2.45, 0.97)
-    for x in (91.0, 95.0):
+    # PRV : rue de l'ouest, juste à côté du porche
+    poste_regroupement(M, 8.2, 1.3, 13.8, 6.6, 0.0, lum)
+    box(M['blanc'], 9.8, 0.9, 12.2, 0.96, 1.2, 2.5, bottom=True)
+    affiche_sud(M['prv_p'], 9.85, 12.15, 1.27, 2.42, 0.97)
+    for x in (9.9, 12.1):
         tube(M['alu'], (x, 0.92, 0), (x, 0.92, 2.5), 0.03, n=6)
-    caisse(M, 89.6, 2.6, 0.0, 'caisse_bleue')
-    caisse(M, 89.6, 3.4, 0.0, 'caisse_rouge')
-    projecteur(M, 89.4, 1.4, 0.0)
-    lum.append({'type': 'neon', 'x': 92.0, 'y': 3.0, 'h': 3.6})
 
 
 def desordre(M, rnd, zc):
@@ -1013,7 +1008,7 @@ def scenario():
     }
 
     def plus(sc):
-        sc['evacuation']['walkTo'] = rel(*REGROUPEMENT)
+        sc['evacuation']['walkTo'] = rel(*PRV)
         sc['mpap']['entrance'] = rel(43.0, 38.0)
         sc['placement'] = 'sol'
         sc['_comment'] = ('Description publique du scénario (aucune donnée clinique). Les fiches et le tri attendu sont chiffrés à part par '
@@ -1027,8 +1022,8 @@ LEGENDES = [
     (34.5, 30.2, 'CHAUSSÉE SUD', 32, RUE), (40.0, 18.6, 'CHAUSSÉE NORD', 32, RUE),
     (27.5, 42.6, 'PROMENADE', 40, PALE), (36.0, 48.4, 'PLAGE', 38, (40, 40, 44, 235)),
     (36.3, 12.0, 'CAFÉ', 24, PALE), (78.5, 12.0, 'BRASSERIE', 24, PALE), (57.0, 10.6, 'PALAIS', 30, PALE),
-    (21.0, 5.9, 'PMA', 34, (20, 20, 20, 255)), (93.0, 7.6, 'IMPLIQUÉS', 28, (150, 255, 180, 245)),
-    (10.6, 11.4, 'ARRIVÉE', 24, PALE), (87.0, 37.4, 'CAMION', 26, PALE),
+    (21.0, 5.9, 'PMA', 34, (20, 20, 20, 255)), (11.4, 5.9, 'PRV', 34, PALE),
+    (10.6, 12.6, 'ARRIVÉE', 24, PALE), (87.0, 37.4, 'CAMION', 26, PALE),
     (24.8, 47.6, 'ESCALIER', 18, (40, 40, 44, 235)), (53.8, 47.6, 'ESCALIER', 18, (40, 40, 44, 235)),
 ]
 

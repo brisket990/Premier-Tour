@@ -44,9 +44,9 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
   const E = scenario.evacuation ?? {};
   const pxPerM = plan.w / (scenario.scale?.planWidthMeters ?? 50);
   const pma = { x: (E.pma?.[0] ?? 0.5) * plan.w, y: (E.pma?.[1] ?? 0.95) * plan.h, label: E.pmaLabel ?? 'PMA' };
-  // point de regroupement des impliqués (victimes à pied) : sinon, le PMA
+  // PRV, point de regroupement des victimes qui marchent : sinon, le PMA
   const cri = E.walkTo
-    ? { x: E.walkTo[0] * plan.w, y: E.walkTo[1] * plan.h, label: E.walkLabel ?? 'Regroupement des impliqués', separate: true }
+    ? { x: E.walkTo[0] * plan.w, y: E.walkTo[1] * plan.h, label: E.walkLabel ?? 'PRV', separate: true }
     : pma;
   const destOf = (v) => (v.evac?.mode === 'walk' ? cri : pma);
   const speed = {
@@ -80,7 +80,7 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
   const nav = () => state.nav ?? null;
   if (nav()) for (const p of [pma, cri]) p.z ??= nav().topZ(p.x, p.y);
   for (const tm of teams) tm.z = pma.z ?? null;
-  /** trajet vers le PMA ou le regroupement (champ de distances partagé par tous) */
+  /** trajet vers le PMA ou le PRV (champ de distances partagé par tous) */
   const routeHome = (a, dest = pma) => (nav() ? nav().routeField(nav().field(dest), a) : straight(a, dest));
   const routeVictim = (a, v) => routeTo(nav(), a, { x: v.x, y: v.y, z: victimZ(nav(), v), dz: 1.2, r: 0.9 * pxPerM });
   const walkRoutes = new Map();       // victime à pied → trajet
@@ -117,7 +117,7 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
       state: 'walking', mode: 'walk', by, requestedAt: t, startAt: t, from,
       arriveAt: t + (rt.len / speed.walk) * 1000,
     });
-    return { ok: true, message: `Victime orientée à pied vers ${cri.separate ? 'le ' + cri.label.toLowerCase() : 'le PMA'}.` };
+    return { ok: true, message: `Victime orientée à pied vers ${cri.separate ? 'le ' + cri.label : 'le PMA'}.` };
   }
 
   /** Demande de brancardage (mise en file d'attente) */
@@ -412,7 +412,7 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
   function draw(ctx, camera) {
     const t = now();
     // PMA
-    const [px, py] = camera.worldToScreen(pma.x, pma.y);
+    const [px, py] = camera.worldToScreen(pma.x, pma.y, pma.z ?? 0);
     const s = summary();
     ctx.save();
     ctx.fillStyle = '#1b5e20';
@@ -428,9 +428,9 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     ctx.fillStyle = '#c8f7c5';
     ctx.fillText(`${pma.label} · ${cri.separate ? state.victims.filter((v) => v.evac?.state === 'pma' && v.evac.mode !== 'walk').length : s.atPMA}`, px, py + 28);
     ctx.restore();
-    // point de regroupement des impliqués (s'il est distinct du PMA)
+    // PRV (s'il est distinct du PMA)
     if (cri.separate) {
-      const [cx, cy] = camera.worldToScreen(cri.x, cri.y);
+      const [cx, cy] = camera.worldToScreen(cri.x, cri.y, cri.z ?? 0);
       const n = state.victims.filter((v) => v.evac?.state === 'pma' && v.evac.mode === 'walk').length;
       ctx.save();
       ctx.fillStyle = '#1565c0'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;

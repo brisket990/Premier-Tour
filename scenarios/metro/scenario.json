@@ -59,7 +59,7 @@
    "Il y a quinze minutes, une forte explosion s'est produite dans une rame à quai, au deuxième sous-sol d'une station du RER, à l'heure de pointe. Les premiers témoins parlent d'un engin chargé de clous et de boulons. La voiture est éventrée, l'éclairage est coupé, la fumée se dissipe.",
    "Les forces de l'ordre ont levé le doute sur un second engin : la station est déclarée accessible aux secours.",
    "Vous êtes la première équipe SMUR descendue sur le quai, par le couloir piéton ouest. Des victimes sont dans la rame, sur le quai, sur les voies et jusque dans l'entrée du tunnel. {victimes}",
-   "Le PMA est installé dans le couloir piéton ouest (brancards). Les impliqués qui marchent sont regroupés dans le couloir piéton est, en haut à droite.",
+   "Le PMA (brancards) et le PRV (point de regroupement des victimes qui marchent) sont installés côte à côte au bout du couloir piéton ouest, juste derrière vous.",
    "Une équipe de pompiers est déjà sur le quai avec vous : bilans secouristes, gestes avec son propre sac, signalement des urgences absolues. Le tri reste le vôtre.",
    "Votre mission : le premier tour de catégorisation. Méfiez-vous des lésions trompeuses de l'explosion : petites plaies de clous pénétrantes, blast pulmonaire qui se révèle en retard, plaies du dos. Retournez les victimes.",
    "Votre sac contient : {sac}. {renfort}"
@@ -67,7 +67,7 @@
   "orders": [
    "Quelques secondes par victime : trier d'abord, soigner ensuite.",
    "Toute victime de blast est à réévaluer : le poumon peut lâcher en retard.",
-   "Les valides montent vers le regroupement des impliqués (couloir est), les brancards vers le PMA (couloir ouest)."
+   "Les valides montent à pied vers le PRV, les brancards vers le PMA : les deux sont côte à côte, couloir ouest."
   ]
  },
  "zones": [
@@ -224,8 +224,8 @@
  },
  "team": {
   "start": [
-   0.0568,
-   0.1333
+   0.2205,
+   0.1444
   ],
   "reachMeters": 4,
   "speedMps": 1.3,
@@ -233,8 +233,8 @@
  },
  "evacuation": {
   "pma": [
-   0.142,
-   0.1306
+   0.15,
+   0.1361
   ],
   "pmaLabel": "PMA",
   "walkSpeedMps": 0.8,
@@ -297,11 +297,11 @@
   "_items": "teams[].items : matériel apporté PAR ÉQUIPE et versé dans le sac commun à son arrivée (pompiers : O2, garrots, pansements, couvertures).",
   "pmaClearMeters": 5,
   "walkTo": [
-   0.7955,
-   0.1333
+   0.0614,
+   0.1361
   ],
-  "walkLabel": "Regroupement des impliqués",
-  "_walkTo": "Point où rejoignent les victimes à pied (impliqués), distinct du PMA des brancards."
+  "walkLabel": "PRV",
+  "_walkTo": "PRV (point de regroupement des victimes) : où vont les victimes à pied. À côté du PMA des brancards."
  },
  "smurTeams": {
   "speedMps": 1.3,

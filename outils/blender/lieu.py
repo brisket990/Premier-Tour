@@ -801,6 +801,21 @@ def poste_medical(M, x0, y0, x1, y1, z, lum):
     lum.append({'type': 'pma', 'x': (x0 + x1) / 2, 'y': (y0 + y1) / 2, 'h': z + 3.0})
 
 
+def poste_regroupement(M, x0, y0, x1, y1, z, lum):
+    """PRV : bâche verte au sol, bancs, caisses et projecteur, à côté du PMA (centre libre)."""
+    box(M['bache_verte'], x0, y0, x1, y1, z, z + 0.006, sides=False)
+    n = max(1, int((x1 - x0 - 0.6) / 1.5))
+    for i in range(n):
+        x = (x0 + x1) / 2 + (i - (n - 1) / 2) * 1.5
+        rbox(M['caisse_bleue'], (x, y0 + 0.5), (1, 0), 0.62, 0.2, z + 0.4, z + 0.45, r=0.04, b=0.015, seg=2)
+        for dx in (-0.5, 0.5):
+            tube(M['alu'], (x + dx, y0 + 0.5, z), (x + dx, y0 + 0.5, z + 0.4), 0.025, n=6)
+    caisse(M, x0 + 0.5, y1 - 0.35, z, 'caisse_bleue')
+    caisse(M, x0 + 1.25, y1 - 0.35, z, 'caisse_rouge')
+    projecteur(M, x0 + 0.3, y0 + 0.4, z)
+    lum.append({'type': 'pma', 'x': (x0 + x1) / 2, 'y': (y0 + y1) / 2, 'h': z + 3.0})
+
+
 def tex_panneau(lignes, w, h, fond, col, name, tailles=None, fleche=None):
     img = Image.new('RGB', (w, h), fond)
     d = ImageDraw.Draw(img)

@@ -322,7 +322,7 @@ async function boot() {
   const team = createTeam(state, scenario, plan);
   let amb = null; // créé plus loin (ambiance) ; alertes et annonces l'utilisent
   const evac = createEvacuation(state, scenario, plan, {
-    onSupply: (tm) => amb?.say({ x: evac.pma.x, y: evac.pma.y, h: 40 }, `${tm.id} : matériel déposé (${Object.values(tm.items).reduce((a, q) => a + q, 0)} articles)`, 'alert', 6000),
+    onSupply: (tm) => amb?.say({ x: evac.pma.x, y: evac.pma.y, z: evac.pma.z, h: 40 }, `${tm.id} : matériel déposé (${Object.values(tm.items).reduce((a, q) => a + q, 0)} articles)`, 'alert', 6000),
   });
   state.team = team.team;
   if (PLAYER) { team.team.color = ROLES[MP.myRole]?.color; team.team.label = ROLES[MP.myRole]?.short ?? 'SMUR'; }
@@ -344,7 +344,7 @@ async function boot() {
     onSignal: (v, tm) => amb?.alert(v, `${tm.id} : urgence absolue ici !`),
     onGive: (tm, got) => {
       const n = Object.values(got).reduce((a, q) => a + q, 0);
-      amb?.say({ x: team.team.x, y: team.team.y, h: 40 }, n ? `${tm.id} : +${n} articles pour votre sac` : `${tm.id} : plus rien à donner`, 'alert', 5000);
+      amb?.say({ x: team.team.x, y: team.team.y, z: team.team.z, h: 40 }, n ? `${tm.id} : +${n} articles pour votre sac` : `${tm.id} : plus rien à donner`, 'alert', 5000);
       hud.update(state);
     },
   });
@@ -906,7 +906,7 @@ async function boot() {
   ];
   const outside = choice.ambience.outside ? createOutside(state, sound, arrivals) : null;
   renderer.addOverlay((ctx) => evac.draw(ctx, camera));
-  if (evac.cri?.separate) $('evac-walk').textContent = `🚶 À pied vers le ${evac.cri.label.toLowerCase()}`;
+  if (evac.cri?.separate) $('evac-walk').textContent = `🚶 À pied vers le ${evac.cri.label}`;
   renderer.addOverlay((ctx) => rescuers.draw(ctx, camera));
   renderer.addOverlay((ctx) => smur.draw(ctx, camera));
   renderer.addOverlay((ctx) => pompiers.draw(ctx, camera));

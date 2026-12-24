@@ -59,7 +59,7 @@
    "Il y a quinze minutes, un poids lourd a foncé dans la foule réunie sur la promenade du bord de mer pour le feu d'artifice, sur près de deux kilomètres. Des milliers de personnes étaient présentes, beaucoup de familles avec enfants. Le conducteur a été neutralisé.",
    "Les forces de l'ordre ont sécurisé ce tronçon. Des mouvements de foule se poursuivent dans les rues voisines.",
    "Vous êtes la première équipe SMUR engagée sur ce tronçon, par la rue à l'ouest. Des victimes sont sur la promenade, sur la chaussée, autour du carrousel, aux terrasses des cafés et sur la plage en contrebas. {victimes}",
-   "Le PMA est installé sous le porche à l'ouest (brancards). Les impliqués qui marchent sont regroupés dans la rue à l'est, au bout de la promenade.",
+   "Le PMA (brancards) est installé sous le porche à l'ouest. Le PRV, point de regroupement des victimes qui marchent, est juste à côté, dans la rue derrière vous.",
    "Une équipe de pompiers est déjà sur place avec vous : bilans secouristes, gestes avec son propre sac, signalement des urgences absolues. Le tri reste le vôtre.",
    "Votre mission : le premier tour de catégorisation. Beaucoup d'enfants : leurs constantes ne sont pas celles d'un adulte. Un enfant pâle et tachycarde avec une tension normale est en choc. Aucun enfant ne doit rester seul.",
    "Votre sac contient : {sac}. {renfort}"
@@ -67,7 +67,7 @@
   "orders": [
    "Quelques secondes par victime : trier d'abord, soigner ensuite.",
    "Écrasement par un poids lourd : pensez bassin, abdomen et thorax même sans plaie visible.",
-   "Les valides vers le regroupement des impliqués (est), les brancards vers le PMA (ouest)."
+   "Les valides à pied vers le PRV, les brancards vers le PMA : les deux sont côte à côte, à l'ouest."
   ]
  },
  "zones": [
@@ -188,8 +188,8 @@
  },
  "team": {
   "start": [
-   0.1019,
-   0.1778
+   0.1154,
+   0.2111
   ],
   "reachMeters": 4,
   "speedMps": 1.4,
@@ -261,11 +261,11 @@
   "_items": "teams[].items : matériel apporté PAR ÉQUIPE et versé dans le sac commun à son arrivée (pompiers : O2, garrots, pansements, couvertures).",
   "pmaClearMeters": 5,
   "walkTo": [
-   0.8942,
-   0.1
+   0.1058,
+   0.0815
   ],
-  "walkLabel": "Regroupement des impliqués",
-  "_walkTo": "Point où rejoignent les victimes à pied (impliqués), distinct du PMA des brancards."
+  "walkLabel": "PRV",
+  "_walkTo": "PRV (point de regroupement des victimes) : où vont les victimes à pied. À côté du PMA des brancards."
  },
  "smurTeams": {
   "speedMps": 1.3,
