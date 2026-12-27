@@ -1,0 +1,162 @@
+{
+ "parquet": {
+  "moyenne": [
+   0.1384,
+   0.0612,
+   0.0153
+  ],
+  "source": "ambientCG WoodFloor043"
+ },
+ "planches": {
+  "moyenne": [
+   0.0805,
+   0.0454,
+   0.024
+  ],
+  "source": "ambientCG Planks037A"
+ },
+ "bitume": {
+  "moyenne": [
+   0.1979,
+   0.1978,
+   0.1977
+  ],
+  "source": "ambientCG Asphalt031"
+ },
+ "enrobe": {
+  "moyenne": [
+   0.0212,
+   0.0208,
+   0.0182
+  ],
+  "source": "ambientCG Asphalt025C"
+ },
+ "beton": {
+  "moyenne": [
+   0.4905,
+   0.4905,
+   0.4905
+  ],
+  "source": "ambientCG Concrete034"
+ },
+ "beton_brut": {
+  "moyenne": [
+   0.1199,
+   0.1093,
+   0.0997
+  ],
+  "source": "ambientCG Concrete042A"
+ },
+ "moquette": {
+  "moyenne": [
+   0.5094,
+   0.4439,
+   0.3004
+  ],
+  "source": "ambientCG Carpet016"
+ },
+ "ballast": {
+  "moyenne": [
+   0.2295,
+   0.2163,
+   0.1748
+  ],
+  "source": "ambientCG Gravel022"
+ },
+ "galets": {
+  "moyenne": [
+   0.7134,
+   0.6877,
+   0.6348
+  ],
+  "source": "ambientCG Gravel023"
+ },
+ "roche": {
+  "moyenne": [
+   0.0804,
+   0.0747,
+   0.0614
+  ],
+  "source": "ambientCG Rock030"
+ },
+ "crepi": {
+  "moyenne": [
+   0.5231,
+   0.5276,
+   0.5039
+  ],
+  "source": "ambientCG PaintedPlaster017"
+ },
+ "platre": {
+  "moyenne": [
+   0.6871,
+   0.6611,
+   0.6381
+  ],
+  "source": "ambientCG Plaster001"
+ },
+ "paves": {
+  "moyenne": [
+   0.2804,
+   0.2727,
+   0.2464
+  ],
+  "source": "ambientCG PavingStones070"
+ },
+ "dalles": {
+  "moyenne": [
+   0.3622,
+   0.3378,
+   0.278
+  ],
+  "source": "ambientCG PavingStones126A"
+ },
+ "faience": {
+  "moyenne": [
+   0.6542,
+   0.7416,
+   0.7614
+  ],
+  "source": "ambientCG Tiles133A"
+ },
+ "granito": {
+  "moyenne": [
+   0.6036,
+   0.5696,
+   0.5417
+  ],
+  "source": "ambientCG Terrazzo005"
+ },
+ "ecorce": {
+  "moyenne": [
+   0.202,
+   0.1394,
+   0.0839
+  ],
+  "source": "ambientCG Bark014"
+ },
+ "gazon": {
+  "moyenne": [
+   0.0567,
+   0.1075,
+   0.0184
+  ],
+  "source": "ambientCG Grass001"
+ },
+ "toile": {
+  "moyenne": [
+   0.1068,
+   0.1052,
+   0.1069
+  ],
+  "source": "ambientCG Fabric030"
+ },
+ "lin": {
+  "moyenne": [
+   0.2564,
+   0.2421,
+   0.1922
+  ],
+  "source": "ambientCG Fabric066"
+ }
+}

@@ -629,7 +629,7 @@ def norm(x0, y0, x1, y1):
     return [round(x0 / W_M, 4), round(y0 / H_M, 4), round((x1 - x0) / W_M, 4), round((y1 - y0) / H_M, 4)]
 
 
-def ecrire_lumieres(sols, lum, ambiance=None):
+def ecrire_lumieres(sols, lum, ambiance=None, cuisson=None):
     """Sols surélevés et lumières (mètres → pixels du plan) → lumieres.json"""
     px = lambda v: round(v * PXM, 1)
     out = {
@@ -641,6 +641,8 @@ def ecrire_lumieres(sols, lum, ambiance=None):
     }
     if ambiance:                    # lumière générale de la vue 3D : multiplicateurs {ciel, lune}
         out['ambiance'] = ambiance
+    if cuisson:                     # lumiere.webp et sondes.png (lumiere.py)
+        out['cuisson'] = cuisson
     for s in sols:
         e = {'nom': s['nom'], 'poly': [[px(a), px(b)] for a, b in s['poly']]}
         if 'rampe' in s:

@@ -10,6 +10,7 @@
 //    devenir noir, gris, beige ou kaki, les cheveux plus clairs ou plus foncés.
 
 import * as THREE from 'three';
+import { avecSondes } from './lumiere3d.js';
 
 const H = Array.from({ length: 18 }, (_, i) => `h${i + 1}`);
 const F = Array.from({ length: 18 }, (_, i) => `f${i + 1}`);
@@ -136,6 +137,7 @@ function tenueMat(src, zone, seed) {
     uBotTint: { value: bas ?? [0, 0, 0] }, uBotMix: { value: bas ? 0.92 : 0 },
   };
   m.onBeforeCompile = (sh) => {
+    avecSondes(sh);
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBas;\nvarying float vBas;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBas = aBas;');

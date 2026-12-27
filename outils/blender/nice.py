@@ -24,6 +24,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from lieu import *  # noqa: F401,F403
+from lumiere import cuire
 
 W_M, H_M = 104.0, 54.0
 configurer('nice', W_M, H_M,
@@ -1030,9 +1031,10 @@ LEGENDES = [
 
 if __name__ == '__main__':
     sols, lum = construire()
-    exporter()
-    ecrire_lumieres(sols, lum, {'ciel': 1.9, 'lune': 2.0})
-    scenario()
     generer_nav(DEPART)
+    cuisson = cuire(lum, soleil=0.14, ciel=0.06, z=(-2.2, 4.8), force=3.2)
+    exporter()
+    ecrire_lumieres(sols, lum, {'ciel': 1.9, 'lune': 2.0}, cuisson)
+    scenario()
     if '--sans-plan' not in sys.argv:
         rendre_plan(lum, LEGENDES, lune=2.2, ciel=1.4, apercu='--apercu' in sys.argv, echantillons=24)

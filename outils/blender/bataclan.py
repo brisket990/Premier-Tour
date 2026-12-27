@@ -36,6 +36,7 @@ from mathutils import Vector, Matrix
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from lieu import *  # noqa: F401,F403  (formes, matériaux, navigation, plan)
+from lumiere import cuire
 
 W_M, H_M = 64.0, 36.0           # emprise du plan → 2560 × 1440 pixels
 configurer('bataclan', W_M, H_M,
@@ -836,9 +837,10 @@ LEGENDES = [
 
 if __name__ == '__main__':
     sols, lum = construire()
-    exporter()
-    ecrire_lumieres(sols, lum)
-    scenario()
     generer_nav(DEPART)
+    cuisson = cuire(lum, soleil=0.1, ciel=0.12, z=(0.3, 6.3), force=5.5)
+    exporter()
+    ecrire_lumieres(sols, lum, None, cuisson)
+    scenario()
     if '--sans-plan' not in sys.argv:
         rendre_plan(lum, LEGENDES)

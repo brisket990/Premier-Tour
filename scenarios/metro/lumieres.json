@@ -311,5 +311,16 @@
  "ambiance": {
   "ciel": 2.0,
   "lune": 1.6
+ },
+ "cuisson": {
+  "plafond": 1.0,
+  "force": 5.0,
+  "sondes": {
+   "nx": 89,
+   "ny": 37,
+   "nz": 7,
+   "pas": 1.0,
+   "z0": 0.3
+  }
  }
 }

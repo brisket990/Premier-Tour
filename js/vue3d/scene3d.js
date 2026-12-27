@@ -14,10 +14,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TRIAGE, STATUS } from '../config.js';
 import { posture } from '../figures.js';
 import { victimZ } from '../nav.js';
@@ -27,6 +23,9 @@ import { createBlessures } from './blessures.js';
 import { createPosture, rythme } from './posture.js';
 import { createCasting, varier } from './apparence.js';
 import { preparer, cloner, createChamp, boitePose } from './allege.js';
+import { chargerLumiere, installerLumiere, prendreReflets, avecSondes } from './lumiere3d.js';
+import { poserMatieres } from './matieres.js';
+import { createRendu } from './rendu.js';
 
 const MODELES = 'modeles/persos/';
 const CREW = ['medecin', 'infirmier', 'ambulancier'];
@@ -164,6 +163,9 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     fetch(scenario.base + (V?.lumieres ?? 'lumieres.json')).then((r) => r.json()).catch(() => ({ cell: 3, lumieres: [], sols: [] })),
     V ? new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync((V.dossier ?? scenario.base) + V.modele) : null,
   ]);
+  // lumière calculée par Blender : remplace les lampes fixes (sinon, éclairage temps réel comme avant)
+  const cuite = lieu ? await chargerLumiere(scenario.base, lum.cuisson) : null;
+  if (cuite) installerLumiere(cuite);
   const cell = relief ? (lum.cell ?? Math.round(plan.w / relief.w)) : 1;
 
   // --- rendu WebGL, sous le canvas 2D ---
@@ -175,8 +177,8 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.25 : 1.75));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMapping = cuite ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = cuite ? 1.5 : 1.15;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
@@ -200,9 +202,11 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       o.receiveShadow = true;
       for (const m of [o.material].flat()) {
         if (m.map) m.map.anisotropy = aniso;
+        if (cuite && !m.lightMap) { m.lightMap = cuite.carte; m.lightMapIntensity = cuite.plafond * cuite.force * Math.PI; }
         if (m.emissive?.getHex() && m.emissiveIntensity >= 1) m.toneMapped = false;   // enseignes, BAES, gyrophares : éclat franc
       }
     });
+    await poserMatieres(lieu.scene, aniso, mobile);
     lieu.scene.updateMatrixWorld(true);
     lieu.scene.traverse((o) => { o.matrixAutoUpdate = false; });      // décor immobile
     scene.add(lieu.scene);
@@ -250,13 +254,13 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
 
   // --- lumières ---
   const hemi = new THREE.HemisphereLight(0x9aa8d0, 0x2a2228, lieu ? (mobile ? 1.3 : 0.75) : (mobile ? 1.5 : 0.9));
-  hemi.intensity *= lum.ambiance?.ciel ?? 1;                // réglage propre au lieu
+  hemi.intensity *= cuite ? 0.06 : lum.ambiance?.ciel ?? 1;                // réglage propre au lieu
   scene.add(hemi);
   const moon = new THREE.DirectionalLight(0xa8b8ff, mobile ? 0.8 : 0.5);
   moon.position.set(W * 0.3, 40, H * 1.2);
   moon.target.position.set(W / 2, 0, H / 2);
   moon.intensity *= lum.ambiance?.lune ?? 1;
-  scene.add(moon, moon.target);
+  if (!cuite) scene.add(moon, moon.target);
 
   const glowMat = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
   const gyros = [];                                         // gyrophares : clignotent dans render()
@@ -290,7 +294,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       texFumee = new THREE.CanvasTexture(c);
     }
     for (let i = 0; i < (mobile ? 1 : 3); i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFumee, color: 0x4c4a4a, transparent: true, opacity: 0, depthWrite: false, rotation: hash(l.x + 'f' + i) * 6.28 }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFumee, color: cuite ? 0x262321 : 0x4c4a4a, transparent: true, opacity: 0, depthWrite: false, rotation: hash(l.x + 'f' + i) * 6.28 }));
       s.scale.setScalar((l.r ?? 2) * 2);
       s.raycast = () => {};                                 // ne gêne pas les clics
       scene.add(s);
@@ -309,7 +313,9 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     }
   }
 
+  const VIVES = new Set(['gyro', 'feu', 'fumee']);            // tout le reste est dans la lumière précalculée
   for (const l of lum.lumieres ?? []) {
+    if (cuite && !VIVES.has(l.type)) continue;
     const x = l.x * k, z = l.y * k;
     if (!lieu && l.type === 'exit') {
       // ancien décor : pavé lumineux + halo rouge
@@ -367,15 +373,14 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   const lantern = new THREE.PointLight(0xffd29a, 6, 9, 2);
   scene.add(lantern);
 
-  // --- post-traitement : halo des lumières vives ---
-  let composer = null, bloom = null;
-  if (!mobile) {
-    composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera.cam));
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.5, 1.6);
-    composer.addPass(bloom);
-    composer.addPass(new OutputPass());
+  // reflets : le lieu pris une fois, à hauteur d'homme, au milieu de la zone des victimes
+  if (cuite) {
+    const c = lum.centre ?? [plan.w / 2, plan.h / 2];
+    scene.environment = prendreReflets(renderer, scene, [c[0] * k, floorAt(...c) + 2.2, c[1] * k]);
   }
+
+  // --- post-traitement : halo des lumières vives ---
+  const rendu = mobile ? null : createRendu(renderer, scene, camera.cam);
 
   // --- personnages ---
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -425,6 +430,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     }
     if (!skinOK) return;
     m.onBeforeCompile = (sh) => {
+      avecSondes(sh);
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', SKIN_CHUNK);
     };
     m.customProgramCacheKey = () => 'peau';
@@ -467,7 +473,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     const g = new THREE.Group();
     p.group = g;
     p.ring = new THREE.Mesh(ringGeo, ringMat(0xffffff));
-    p.disc = new THREE.Mesh(discGeo, ringMat(0xffffff, 0.12));
+    p.disc = new THREE.Mesh(discGeo, ringMat(0xffffff, cuite ? 0.05 : 0.12));
     p.halo = new THREE.Mesh(thinGeo, ringMat(0xb8c4d0, 0.7));
     p.crit = new THREE.Mesh(thinGeo, ringMat(0xff2a1e, 0.8));
     for (const m of [p.ring, p.disc, p.halo, p.crit]) { m.position.y = 0.06; m.renderOrder = 2; m.visible = false; g.add(m); }
@@ -492,7 +498,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   const crewState = { x: 0, y: 0, moving: false, heading: 0 };
   const reach = new THREE.Group();
   const reachRing = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2), ringMat(0x78c8ff, 0.75));
-  const reachDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), ringMat(0x78c8ff, 0.06));
+  const reachDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), ringMat(0x78c8ff, cuite ? 0.012 : 0.06));
   // fantôme du cercle, visible à travers le décor (équipe sous le balcon)
   const reachGhost = new THREE.Mesh(reachRing.geometry, new THREE.MeshBasicMaterial({ color: 0x78c8ff, transparent: true, opacity: 0.3, depthTest: false, depthWrite: false, toneMapped: false }));
   reachGhost.renderOrder = 3;
@@ -1010,8 +1016,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     renderer.setSize(innerWidth, innerHeight, false);
     canvas.style.width = '100vw';
     canvas.style.height = '100vh';
-    composer?.setSize(innerWidth, innerHeight);
-    bloom?.resolution.set(innerWidth / 2, innerHeight / 2);
+    rendu?.setSize(innerWidth, innerHeight);
   }
   resize();
   addEventListener('resize', resize);
@@ -1030,7 +1035,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     updateActors(take3D(), dt);
     updateStretchers(state);
     updateTorch(mouse, dt);
-    if (composer) composer.render(dt);
+    if (rendu) rendu.render(dt);
     else renderer.render(scene, camera.cam);
   }
 
@@ -1068,7 +1073,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
   }
 
   const api = {
-    render, drawBadges, resize, canvas, floorAt, scene, people, actors,
+    render, drawBadges, resize, canvas, renderer, rendu, cuite, floorAt, scene, people, actors,
     hit2D: null,                                 // renderer.js : victime dessinée sous un point de l'écran
     victimStyle: () => style,
     setVictimStyle: (s) => { style = s; },
