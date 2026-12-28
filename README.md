@@ -71,7 +71,7 @@ De 15 à 150 victimes, tirées au hasard à chaque partie — ou rejouez exactem
 
 ## 🔐 Contenu protégé
 
-Les fiches et le tri attendu sont **chiffrés (AES-256)** : le jeu est public, mais les cas cliniques ne se lisent qu'avec le **code d'accès fourni par le formateur**. Sans code, les fiches restent illisibles.
+Les fiches et le tri attendu sont **chiffrés (AES-256)** : le jeu est public, mais les cas cliniques ne se lisent qu'avec le **code d'accès fourni par le formateur**. L'accès libre (`access.openCode` dans `js/config.js`) permet de jouer sans code ; les réglages (fiches victimes et doctrine de tri) demandent toujours le code formateur.
 
 ## 💻 Jouer sur son ordinateur, hors ligne
 

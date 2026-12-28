@@ -11,7 +11,7 @@
 const KEY_AAD = new TextEncoder().encode('smur-tri/key/v1');
 const enc = (s) => new TextEncoder().encode(s);
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const normalize = (code) => code.trim().toUpperCase();
+export const normalize = (code) => code.trim().toUpperCase();
 
 let noble = null;
 async function engine() {

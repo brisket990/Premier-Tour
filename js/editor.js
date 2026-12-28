@@ -8,7 +8,7 @@
 //  et le met en ligne avec le jeu (voir README).
 
 import { CONFIG } from './config.js';
-import { unlock, openJSON } from './secure.js';
+import { normalize, unlock, openJSON } from './secure.js';
 import { generatedCardURL, templateFor } from './cardgen.js';
 import { loadPublished, loadDraft, saveDraft, dropDraft, sealForPublish, emptyCorrections } from './corrections.js';
 import { loadGH, saveGH, forgetGH, checkGH, putFile, guessRepo } from './github.js';
@@ -64,7 +64,9 @@ export async function openEditor({ scenarios }) {
   gate(list);
 }
 
+// Le jeu est libre, pas les réglages : le code de l'accès libre n'ouvre ni les fiches ni la doctrine
 async function tryUnlock(code) {
+  if (CONFIG.access.openCode && normalize(code) === normalize(CONFIG.access.openCode)) return null;
   try { return await unlock(await fetchJSON(CONFIG.access.keysSrc), code); } catch { return null; }
 }
 
@@ -81,8 +83,8 @@ function gate(list) {
     <div class="ed-gate">
       <form class="ed-gate-card" autocomplete="off">
         <h2>✎ Fiches victimes</h2>
-        <p class="muted">Réservé aux formateurs : saisissez le code d'accès pour ouvrir les fiches.</p>
-        <input type="password" class="ed-code" placeholder="Code d'accès" />
+        <p class="muted">Réservé aux formateurs : saisissez le code formateur pour ouvrir les fiches et la doctrine de tri.</p>
+        <input type="password" class="ed-code" placeholder="Code formateur" />
         <p class="ed-err" hidden>Code incorrect.</p>
         <div class="ed-gate-actions"><button type="button" class="muted-btn ed-close">Annuler</button><button type="submit" class="ed-primary">Ouvrir</button></div>
       </form>
