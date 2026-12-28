@@ -1,0 +1,516 @@
+{
+ "_comment": "Règles de tri du jeu : UNE règle = toutes les fiches de cette situation, sur toutes les cartes. Se modifie dans le jeu : Options, Fiches victimes, bouton « Doctrine de tri ». tri / accepte : BLACK = UD, RED = UA, YELLOW = UR, GREEN = impliqué. Aucune donnée de fiche ici : le rattachement fiche → règle est chiffré.",
+ "version": 1,
+ "maj": "2026-12-28",
+ "sources": [
+  {
+   "id": "sse2023",
+   "titre": "Fiches SSE (situations sanitaires exceptionnelles)",
+   "organisme": "SFAR · SFMC · SFMU",
+   "date": "2023",
+   "url": "https://www.sfmu.org/upload/30_vieprofessionnelle/4_outils_pro/1_protocoles/04_aidecognitive/aides_cognitives_SSE_2023.pdf"
+  },
+  {
+   "id": "tdm2018",
+   "titre": "Prise en charge médicale des victimes d'une « tuerie de masse »",
+   "organisme": "SFMU · SUdF · SFAR · SFCU · SFMC",
+   "date": "2018",
+   "url": "https://sofia.medicalistes.fr/spip/IMG/pdf/recommandations_de_bonne_pratique_clinique_concernant_la_prise_en_charge_medicale_des_victimes_d_une_tuerie_de_masse._sfmu-sudf-sfar-sfcu-sfmc_2018_.pdf"
+  },
+  {
+   "id": "dgs2026",
+   "titre": "Instruction DGS/CCS/UDP/2026/28 : doctrine SI-VIC, définitions interministérielles",
+   "organisme": "Ministère de la Santé (DGS)",
+   "date": "2026-02-27",
+   "url": "https://bulletins-officiels.social.gouv.fr/sites/textes-officiels/files/2026-03/SFHP2604263J.pdf"
+  },
+  {
+   "id": "gsu2026",
+   "titre": "Recommandations nationales sur les gestes et soins d'urgence",
+   "organisme": "ANCESU · SFMU",
+   "date": "2026",
+   "url": "https://www.sfmu.org/upload/consensus/rfe_ANCESU_2026.pdf"
+  },
+  {
+   "id": "carli2016",
+   "titre": "Nouveaux concepts du triage en médecine de catastrophe",
+   "organisme": "SFAR (P. Carli)",
+   "date": "2016",
+   "url": "https://sfar.org/wp-content/uploads/2016/12/nouveaux-concepts-du-triage-en-medecine-de-catastrophe-17-carli-1473933197.pdf"
+  },
+  {
+   "id": "bmpm2012",
+   "titre": "Triage en médecine de catastrophe (A. Puidupin)",
+   "organisme": "SMUR BMPM",
+   "date": "2012",
+   "url": "http://smurbmpm.fr/wp-content/uploads/2011-2012/12-avril-2012/triage.pdf"
+  },
+  {
+   "id": "jeu",
+   "titre": "Choix pédagogique du jeu",
+   "organisme": "Équipe pédagogique",
+   "date": "2026",
+   "url": ""
+  },
+  {
+   "id": "formateur",
+   "titre": "Consigne du formateur",
+   "organisme": "Équipe pédagogique",
+   "date": "2026-12",
+   "url": ""
+  }
+ ],
+ "regles": [
+  {
+   "id": "garrot-stable",
+   "titre": "Garrot efficace, sans signe de choc",
+   "tri": "YELLOW",
+   "accepte": [
+    "RED"
+   ],
+   "pourquoi": "Garrot efficace, état stable, sans signe de choc : UR. UA défendable (délai d'ischémie). Noter l'heure de pose et réévaluer dans l'heure.",
+   "sources": [
+    "formateur",
+    "gsu2026"
+   ],
+   "note": "Les fiches SSE 2023 classent encore « hémorragie contrôlée sans choc (garrot) » en UA (moins de 6 h) : UA reste donc acceptée. Pour revenir à cette lecture, choisir UA ici."
+  },
+  {
+   "id": "garrot-limite",
+   "titre": "Garrot efficace, mais tachycardie et tension limite",
+   "tri": "RED",
+   "accepte": [
+    "YELLOW"
+   ],
+   "pourquoi": "Garrot efficace, mais tachycardie marquée et tension limite : choc débutant possible, UA. UR défendable si l'état se stabilise.",
+   "sources": [
+    "sse2023",
+    "formateur"
+   ]
+  },
+  {
+   "id": "choc-hemorragique",
+   "titre": "Choc hémorragique, hémorragie active ou choc compensé",
+   "tri": "RED",
+   "accepte": [],
+   "pourquoi": "Choc hémorragique ou hémorragie non contrôlée : pronostic vital engagé, UA.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "cou-expansif",
+   "titre": "Plaie du cou avec hématome expansif",
+   "tri": "RED",
+   "accepte": [],
+   "pourquoi": "Hématome cervical expansif : menace sur les voies aériennes et hémorragie, UA.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "detresse-respiratoire",
+   "titre": "Détresse respiratoire (thorax, blast pulmonaire)",
+   "tri": "RED",
+   "accepte": [],
+   "pourquoi": "Détresse respiratoire : pronostic vital engagé, UA.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "thorax-penetrant",
+   "titre": "Plaie pénétrante du thorax, sans choc",
+   "tri": "RED",
+   "accepte": [],
+   "pourquoi": "Plaie pénétrante du thorax, même sans choc : UA (risque de pneumothorax compressif).",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "abdomen-penetrant",
+   "titre": "Plaie pénétrante de l'abdomen, tachycardie ou éviscération",
+   "tri": "RED",
+   "accepte": [],
+   "pourquoi": "Plaie pénétrante de l'abdomen, même sans choc : UA (chirurgie).",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "tronc-penetrant-stable",
+   "titre": "Plaie pénétrante du bassin ou du flanc, encore stable",
+   "tri": "RED",
+   "accepte": [
+    "YELLOW"
+   ],
+   "pourquoi": "Plaie pénétrante du tronc, même encore stable : UA (moins de 6 h). UR défendable tant que l'état reste stable, à réévaluer.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "tronc-doute",
+   "titre": "Plaie du tronc de profondeur inconnue, stable",
+   "tri": "YELLOW",
+   "accepte": [
+    "RED"
+   ],
+   "pourquoi": "Plaie du tronc qui paraît superficielle, état stable : UR à réévaluer. UA défendable, car le trajet est inconnu.",
+   "sources": [
+    "sse2023",
+    "jeu"
+   ]
+  },
+  {
+   "id": "tronc-ferme",
+   "titre": "Traumatisme fermé du tronc ou du bassin, stable",
+   "tri": "YELLOW",
+   "accepte": [
+    "RED"
+   ],
+   "pourquoi": "Traumatisme fermé du tronc, stable : UR à surveiller (hémorragie interne retardée). UA défendable.",
+   "sources": [
+    "tdm2018",
+    "jeu"
+   ]
+  },
+  {
+   "id": "plaie-membre-hemorragique",
+   "titre": "Plaie de membre qui saigne, sans choc",
+   "tri": "YELLOW",
+   "accepte": [],
+   "pourquoi": "Plaie de membre qui saigne, sans choc : UR. Contrôler le saignement pour éviter l'aggravation.",
+   "sources": [
+    "tdm2018",
+    "gsu2026"
+   ],
+   "note": "Garrot accepté sur une hémorragie active dès qu'il y a de multiples victimes (recommandation R3.1, 2026).",
+   "gestes": {
+    "tourniquet": {
+     "type": "stop",
+     "count": 1,
+     "msg": "Garrot : saignement contrôlé. Admis avec de multiples victimes ; à réévaluer dans l'heure et à remplacer par un pansement si possible."
+    }
+   }
+  },
+  {
+   "id": "plaie-membre",
+   "titre": "Plaie de membre stable",
+   "tri": "YELLOW",
+   "accepte": [],
+   "pourquoi": "Plaie de membre stable : UR.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "fracture-ouverte",
+   "titre": "Fracture ouverte ou fracas de membre, sans choc",
+   "tri": "RED",
+   "accepte": [
+    "YELLOW"
+   ],
+   "pourquoi": "Fracture ouverte ou fracas de membre : UA (moins de 6 h). UR défendable si elle saigne peu et que l'état est stable.",
+   "sources": [
+    "sse2023"
+   ],
+   "gestes": {
+    "tourniquet": {
+     "type": "stop",
+     "count": 1,
+     "msg": "Garrot : saignement contrôlé. Admis avec de multiples victimes ; à réévaluer dans l'heure et à remplacer par un pansement si possible."
+    }
+   }
+  },
+  {
+   "id": "fracture-fermee",
+   "titre": "Fracture fermée, luxation, entorse grave",
+   "tri": "YELLOW",
+   "accepte": [],
+   "pourquoi": "Fracture fermée ou luxation, sans signe de gravité : UR.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "blesse-leger",
+   "titre": "Lésion superficielle, victime qui marche",
+   "tri": "YELLOW",
+   "accepte": [
+    "GREEN"
+   ],
+   "pourquoi": "Blessé léger qui marche : UR (U3). Un impliqué est indemne de toute lésion physique ; toléré ici.",
+   "sources": [
+    "dgs2026",
+    "tdm2018"
+   ],
+   "note": "Définition interministérielle : impliqué = victime non blessée physiquement."
+  },
+  {
+   "id": "blessure-bilan",
+   "titre": "Lésion légère qui justifie un bilan hospitalier",
+   "tri": "YELLOW",
+   "accepte": [],
+   "pourquoi": "Lésion légère, mais qui justifie un bilan hospitalier : UR.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "implique",
+   "titre": "Aucune lésion (choc émotionnel, proches, témoins)",
+   "tri": "GREEN",
+   "accepte": [],
+   "pourquoi": "Aucune lésion physique : impliqué (regroupement, soutien psychologique, CUMP).",
+   "sources": [
+    "dgs2026",
+    "tdm2018"
+   ]
+  },
+  {
+   "id": "indemne-symptomes",
+   "titre": "Aucune lésion visible, mais un symptôme (acouphènes, gêne, malaise)",
+   "tri": "GREEN",
+   "accepte": [
+    "YELLOW"
+   ],
+   "pourquoi": "Aucune lésion physique évidente : impliqué, à revoir. UR défendable à cause du symptôme.",
+   "sources": [
+    "dgs2026",
+    "tdm2018"
+   ]
+  },
+  {
+   "id": "tc-leger",
+   "titre": "Traumatisme crânien, GCS 14 ou 15",
+   "tri": "YELLOW",
+   "accepte": [],
+   "pourquoi": "Traumatisme crânien sans coma : UR, surveillance.",
+   "sources": [
+    "bmpm2012"
+   ]
+  },
+  {
+   "id": "tc-anticoagulant",
+   "titre": "Traumatisme crânien sous anticoagulant, GCS 15",
+   "tri": "YELLOW",
+   "accepte": [
+    "RED"
+   ],
+   "pourquoi": "TC sous anticoagulant : UR, surveillance rapprochée. UA défendable.",
+   "sources": [
+    "bmpm2012",
+    "jeu"
+   ]
+  },
+  {
+   "id": "tc-conscience",
+   "titre": "Traumatisme crânien avec trouble de la conscience",
+   "tri": "RED",
+   "accepte": [],
+   "pourquoi": "Traumatisme crânien avec trouble de la conscience : UA (neurochirurgie).",
+   "sources": [
+    "sse2023",
+    "bmpm2012"
+   ]
+  },
+  {
+   "id": "crane-penetrant-grave",
+   "titre": "Plaie crânienne pénétrante, GCS inférieur à 8",
+   "tri": "BLACK",
+   "accepte": [
+    "RED"
+   ],
+   "pourquoi": "Plaie crânienne pénétrante avec GCS inférieur à 8 : urgence dépassée (« en attente »), après les autres UA. UA défendable si les moyens le permettent.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "rachis",
+   "titre": "Traumatisme du rachis avec déficit et choc",
+   "tri": "RED",
+   "accepte": [],
+   "pourquoi": "Déficit moteur avec hypotension : UA, axe à maintenir.",
+   "sources": [
+    "tdm2018"
+   ]
+  },
+  {
+   "id": "brulure-limitee",
+   "titre": "Brûlure limitée, hors visage",
+   "tri": "YELLOW",
+   "accepte": [],
+   "pourquoi": "Brûlure limitée, sans atteinte du visage : UR.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "brulure-profonde",
+   "titre": "Brûlure profonde de 15 à 30 %",
+   "tri": "RED",
+   "accepte": [
+    "YELLOW"
+   ],
+   "pourquoi": "Brûlure profonde du thorax avec polypnée : UA. UR défendable (moins de 30 % de la surface).",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "brulure-grave",
+   "titre": "Brûlure grave, circulaire du thorax",
+   "tri": "RED",
+   "accepte": [],
+   "pourquoi": "Brûlure grave circulaire du thorax : UA (risque respiratoire et choc).",
+   "sources": [
+    "tdm2018",
+    "sse2023"
+   ]
+  },
+  {
+   "id": "brulure-face-signes",
+   "titre": "Brûlure du visage avec signes d'atteinte des voies aériennes",
+   "tri": "RED",
+   "accepte": [],
+   "pourquoi": "Brûlure du visage avec signe d'inhalation : risque d'œdème laryngé, UA.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "brulure-face-cou",
+   "titre": "Brûlure du visage et du cou, polypnée",
+   "tri": "RED",
+   "accepte": [
+    "YELLOW"
+   ],
+   "pourquoi": "Brûlure du visage et du cou avec polypnée : UA (œdème des voies aériennes). UR défendable.",
+   "sources": [
+    "sse2023",
+    "jeu"
+   ]
+  },
+  {
+   "id": "brulure-face",
+   "titre": "Brûlure du visage, sans signe respiratoire",
+   "tri": "YELLOW",
+   "accepte": [
+    "RED"
+   ],
+   "pourquoi": "Brûlure du visage, état stable : UR, surveiller la voix et la respiration. UA défendable.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "oeil",
+   "titre": "Blessure d'un œil",
+   "tri": "YELLOW",
+   "accepte": [],
+   "pourquoi": "Blessure d'un œil : UR (urgence ophtalmologique).",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "oeil-bilateral",
+   "titre": "Blessure des deux yeux",
+   "tri": "RED",
+   "accepte": [
+    "YELLOW"
+   ],
+   "pourquoi": "Blessure des deux yeux : UA (risque de cécité). UR défendable, car le pronostic vital n'est pas engagé.",
+   "sources": [
+    "sse2023"
+   ]
+  },
+  {
+   "id": "blast-symptomes",
+   "titre": "Blast auriculaire, avec ou sans gêne respiratoire",
+   "tri": "YELLOW",
+   "accepte": [],
+   "pourquoi": "Blast auriculaire : UR à surveiller. Le tympan ne prédit pas à lui seul un blast pulmonaire : c'est la respiration qu'il faut suivre.",
+   "sources": [
+    "sse2023",
+    "carli2016"
+   ]
+  },
+  {
+   "id": "fumees",
+   "titre": "Inhalation de fumées, sans détresse",
+   "tri": "YELLOW",
+   "accepte": [],
+   "pourquoi": "Inhalation de fumées sans détresse : UR, oxygène, surveillance.",
+   "sources": [
+    "tdm2018"
+   ]
+  },
+  {
+   "id": "douleur-thoracique",
+   "titre": "Douleur thoracique sur terrain cardiaque",
+   "tri": "YELLOW",
+   "accepte": [
+    "RED"
+   ],
+   "pourquoi": "Douleur thoracique sur terrain cardiaque : UR, syndrome coronarien possible. UA défendable.",
+   "sources": [
+    "jeu"
+   ]
+  },
+  {
+   "id": "grossesse",
+   "titre": "Femme enceinte exposée, sans lésion apparente",
+   "tri": "YELLOW",
+   "accepte": [
+    "RED"
+   ],
+   "pourquoi": "Femme enceinte exposée : UR au minimum, avis obstétrical. UA défendable.",
+   "sources": [
+    "jeu"
+   ]
+  },
+  {
+   "id": "preterminal",
+   "titre": "Arrêt cardiaque imminent, moyens limités",
+   "tri": "BLACK",
+   "accepte": [
+    "RED"
+   ],
+   "pourquoi": "Arrêt imminent : urgence dépassée (« en attente »). UA défendable si les moyens sont suffisants.",
+   "sources": [
+    "tdm2018"
+   ]
+  },
+  {
+   "id": "depassee",
+   "titre": "Lésions incompatibles avec la vie à court terme",
+   "tri": "BLACK",
+   "accepte": [],
+   "pourquoi": "Lésions incompatibles avec la vie à court terme : urgence dépassée (« en attente »), après les autres UA.",
+   "sources": [
+    "tdm2018",
+    "sse2023"
+   ]
+  },
+  {
+   "id": "decede",
+   "titre": "Victime décédée",
+   "tri": "BLACK",
+   "accepte": [],
+   "pourquoi": "Décès constaté : aucune ressource à engager.",
+   "sources": [
+    "dgs2026"
+   ]
+  }
+ ],
+ "historique": [
+  {
+   "date": "2026-12-28",
+   "texte": "Première version : règles tirées des textes officiels, garrot efficace sans choc classé UR (UA acceptée)."
+  }
+ ]
+}

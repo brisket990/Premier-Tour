@@ -1152,3 +1152,25 @@ body.mobile .wound-menu { align-content: start; }
 .evac-status.s-nosinus { color: #ffb74d; }
 .sinus-btn.evac-blink { animation: hs-flash .34s ease-in-out 3; }
 .wound-spots .ws.bs-dry .ws-done { background: #546e7a; }
+
+/* doctrine de tri */
+.ed-dlg.doc { width: min(860px, 100%); }
+.ed-dlg.doc h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.doc-status { font-size: 12.5px; font-weight: 400; }
+.doc-list { display: grid; gap: 6px; }
+.doc-rule { border: 1px solid var(--line); border-radius: 10px; background: #0f1218; }
+.doc-rule > summary { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; font-size: 14px; }
+.doc-rule > summary b { font-weight: 600; } .doc-rule > summary small { margin-left: auto; white-space: nowrap; }
+.doc-rule .tag { min-width: 62px; text-align: center; color: #fff; }
+.doc-rule .tag.t-BLACK { background: #6b6b6b; } .doc-rule .tag.t-RED { background: var(--red); }
+.doc-rule .tag.t-YELLOW { background: var(--yellow); color: #111; } .doc-rule .tag.t-GREEN { background: var(--green); }
+.doc-body { display: grid; gap: 12px; padding: 4px 12px 14px; }
+.doc-body p { margin: 0; } .doc-body .linkish { justify-self: start; }
+.ed-checks.col { flex-direction: column; align-items: flex-start; display: flex; gap: 6px; }
+.ed-checks.col .ed-chk em { font-style: normal; }
+.doc-sources { display: grid; gap: 8px; margin-top: 8px; justify-items: start; }
+.doc-s { display: grid; grid-template-columns: 2fr 1.3fr 110px 1.6fr 52px; gap: 6px; width: 100%; align-items: center; font-size: 12.5px; }
+.doc-s input { min-width: 0; } .doc-s a { color: #7fb2ff; }
+.doc-hist { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+@media (max-width: 700px) { .doc-s { grid-template-columns: 1fr 1fr; } }
+.doc .linkish { font-size: 13px; }

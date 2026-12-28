@@ -7,6 +7,7 @@
 import { CONFIG, TRIAGE } from './config.js';
 import { formatTime } from './hud.js';
 import { expectedTriage } from './evolution.js';
+import { rule, sourceLabel } from './doctrine.js';
 import { walkableAtStart } from './evacuation.js';
 
 const T = (k) => (k ? TRIAGE[k].short : '—');
@@ -37,6 +38,7 @@ export function analyzeVictim(v, state) {
   // gestes qui stoppent ; ceux « à partir d'un stade » ne comptent que si ce stade a été atteint
   const conditional = acts.filter(([, e]) => e.type === 'stop' && e.fromStage != null);
   const stops = acts.filter(([, e]) => e.type === 'stop' && (e.fromStage == null || v.evo.stage >= e.fromStage));
+  const stopsText = stops.map(([a, e]) => label(a) + ((e.count ?? 1) > 1 ? ` ×${e.count}` : '')).join(' ou ');
   // gestes qui ralentissent : cités seulement s'il n'existe aucun geste qui stoppe
   const slows = stops.length ? [] : acts.filter(([a, e]) => e.type === 'slow' && (e.factor ?? 1) >= 1.3 && CONFIG.items[a]);
 
@@ -77,10 +79,8 @@ export function analyzeVictim(v, state) {
   if (initialUD) {
     should.push('Aucun geste : ne pas engager de ressources sur une urgence dépassée');
   } else {
-    for (const [a, e] of stops) {
-      const n = e.count ?? 1;
-      should.push(`${label(a)}${n > 1 ? ` ×${n}` : ''} : stoppe l'aggravation${v.evo.stages.length ? `, à faire avant ${at(v.evo.stages[0].at * 60000)}` : ''}`);
-    }
+    // un seul de ces gestes suffit
+    if (stops.length) should.push(`${stopsText} : stoppe l'aggravation${v.evo.stages.length ? `, à faire avant ${at(v.evo.stages[0].at * 60000)}` : ''}`);
     for (const [a, e] of slows) should.push(`${label(a)} : ${e.msg ?? "ralentit l'aggravation"}`);
     for (const [a, e] of conditional) {
       if (v.evo.stage >= e.fromStage) continue;
@@ -127,16 +127,18 @@ export function analyzeVictim(v, state) {
   }
 
   if (!initialUD) {
-    for (const [a, e] of stops) {
-      const n = e.count ?? 1;
-      const done = v.care[a] ?? 0;
-      if (done < n) {
-        add('missed', W.missedKey, done ? `Oubli : ${label(a)} (${done}/${n} posé${done > 1 ? 's' : ''})` : `Oubli : ${label(a)}`);
-      } else if (firstWorse != null) {
-        const lastNeeded = v.careLog.filter((c) => c.action === a)[n - 1];
-        if (lastNeeded && lastNeeded.t > firstWorse) {
-          add('missed', W.late, `${label(a)} posé tardivement (${at(lastNeeded.t)}), après l'aggravation de ${at(firstWorse)}`);
-        }
+    // plusieurs gestes possibles (compressif OU hémostatique…) : un seul, complet, suffit
+    const full = stops.filter(([a, e]) => (v.care[a] ?? 0) >= (e.count ?? 1));
+    const part = stops.find(([a]) => (v.care[a] ?? 0) > 0);
+    if (stops.length && !full.length) {
+      if (part) add('missed', W.missedKey, `Oubli : ${label(part[0])} (${v.care[part[0]]}/${part[1].count ?? 1} posé${v.care[part[0]] > 1 ? 's' : ''})`);
+      else add('missed', W.missedKey, `Oubli : ${stopsText}`);
+    } else if (full.length && firstWorse != null) {
+      // le premier geste complet fait foi
+      const [a, last] = full.map(([k, e]) => [k, v.careLog.filter((c) => c.action === k)[(e.count ?? 1) - 1]])
+        .filter(([, c]) => c).sort((x, y) => x[1].t - y[1].t)[0] ?? [];
+      if (last && last.t > firstWorse) {
+        add('missed', W.late, `${label(a)} posé tardivement (${at(last.t)}), après l'aggravation de ${at(firstWorse)}`);
       }
     }
     if (urgent) {
@@ -179,17 +181,22 @@ export function analyzeVictim(v, state) {
       if (l.type === 'rescuer-free') did.push({ t: l.t, text: `Secouriste libéré (${l.reason})` });
     }
     // ce qu'il fallait faire
-    if (initialUD) should.push('Évacuation : laisser sur place, ne pas mobiliser de brancard');
+    const deceased = v.truth.regle === 'decede' || (!v.truth.regle && !v.evo.stages.length);
+    if (initialUD) should.push(deceased ? 'Évacuation : laisser sur place, ne pas mobiliser de brancard' : 'Évacuation : en attente, après toutes les autres UA, quand les moyens le permettent');
     else if (v.truth.triage === 'RED') should.push('Évacuation : brancardage <b>prioritaire</b> vers le PMA');
     else if (walker) should.push(`Évacuation : <b>à pied</b> vers ${state.evac?.cri?.separate ? 'le PRV' : 'le PMA'} (pas de brancard)`);
     else should.push('Évacuation : brancardage vers le PMA, après les UA');
     // oublis et erreurs
-    const becameRed = v.truth.triage === 'RED' || evolves.some((x) => x.triage === 'RED');
+    // classée UR quand la doctrine l'admet, et restée stable : pas d'évacuation urgente manquée
+    const okAsUR = v.assignedTriage === 'YELLOW' && v.truth.accept?.includes('YELLOW');
+    const becameRed = (v.truth.triage === 'RED' && !okAsUR) || evolves.some((x) => x.triage === 'RED');
     if (becameRed && !initialUD && e.state !== 'pma' && v.status !== 'DEAD') {
       add('missed', W.noEvacUA, e.state === 'none' ? 'UA jamais évacuée vers le PMA' : 'UA pas encore arrivée au PMA en fin d\'exercice');
     }
     const req = logs.find((l) => l.type === 'evac' && l.mode === 'stretcher' && !l.by);
-    if (req && (initialUD || logs.some((l) => l.type === 'evolve' && l.status === 'DEAD' && l.t <= req.t) || evolves.some((x) => x.status === 'DEAD' && x.t <= req.t))) {
+    // triée UA alors que la doctrine l'admet : l'évacuer n'est pas une faute
+    const udAsRed = initialUD && v.assignedTriage === 'RED' && v.truth.accept?.includes('RED');
+    if (req && ((initialUD && !udAsRed) || logs.some((l) => l.type === 'evolve' && l.status === 'DEAD' && l.t <= req.t) || evolves.some((x) => x.status === 'DEAD' && x.t <= req.t))) {
       add('wrong', W.evacUD, `Brancard mobilisé pour une urgence dépassée ou une victime décédée (${at(req.t)})`);
     } else if (req && walker) {
       add('wrong', W.evacWalker, `Brancardage d'une victime qui pouvait marcher : équipe immobilisée inutilement (${at(req.t)})`);
@@ -222,7 +229,9 @@ export function analyzeVictim(v, state) {
   }
 
   const severity = issues.reduce((s, i) => s + i.weight, 0);
-  return { v, did, should, issues, outcome, severity, expectedNow: expectedTriage(v) };
+  const r = rule(v.truth.regle);
+  const ref = r ? `${r.titre}${sourceLabel(r) ? ` (${sourceLabel(r)})` : ''}` : '';
+  return { v, did, should, issues, outcome, severity, ref, expectedNow: expectedTriage(v) };
 }
 
 export function analyzeAll(state) {

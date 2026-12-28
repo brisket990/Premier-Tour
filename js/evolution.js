@@ -13,6 +13,7 @@
 
 import { CONFIG, STATUS } from './config.js';
 import { logEvent } from './state.js';
+import { rule } from './doctrine.js';
 import { isLocal, woundsOf, incompatible, targetsFor, rightTargets, treatedWith, pickWound, woundLabel } from './wounds.js';
 
 const MIN = 60_000;
@@ -36,19 +37,25 @@ export function currentStage(v) {
   return v.evo.stage === 0 ? null : v.evo.stages[v.evo.stage - 1];
 }
 
+// Garrot efficace sans choc (posé avant ou pendant la partie) : c'est la doctrine qui décide
+const GARROT = { tri: 'YELLOW', accepte: ['RED'] };
+const garrotRule = (v, t) => (v.garroted && (t === 'YELLOW' || t === 'GREEN') ? rule('garrot-stable') ?? GARROT : null);
+
+const clinicalTriage = (v) => currentStage(v)?.triage ?? v.truth.triage;
+
 // Tri attendu à l'instant présent
 export function expectedTriage(v) {
-  const s = currentStage(v);
-  let t = s ? s.triage : v.truth.triage;
-  if (CONFIG.garrotedIsUA && v.garroted && (t === 'YELLOW' || t === 'GREEN')) t = 'RED';
-  return t;
+  const t = clinicalTriage(v);
+  return garrotRule(v, t)?.tri ?? t;
 }
 
 export function acceptedTriages(v) {
-  const exp = expectedTriage(v);
-  // les tolérances ne valent que pour l'état initial de la fiche
-  const extra = v.evo.stage === 0 && !(v.garroted && exp !== v.truth.triage) ? v.truth.accept || [] : [];
-  return [exp, ...extra];
+  const g = garrotRule(v, clinicalTriage(v));
+  if (g) return [g.tri, ...g.accepte];
+  // les tolérances de la fiche valent tant que son état n'a pas changé
+  const s = currentStage(v);
+  const extra = !s || s.status === 'STABLE' ? v.truth.accept || [] : [];
+  return [expectedTriage(v), ...extra];
 }
 
 const RANK = { GREEN: 0, YELLOW: 1, RED: 2 };

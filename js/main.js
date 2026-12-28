@@ -52,6 +52,7 @@ import { selectVictims } from './selection.js';
 import { scaledStock } from './stock.js';
 import { unlock, openJSON, openImageURL } from './secure.js';
 import { activeCorrections, applyCorrections } from './corrections.js';
+import { loadDoctrine, applyDoctrine } from './doctrine.js';
 import { findVoice } from './voice.js';
 import { generatedCardURL } from './cardgen.js';
 
@@ -132,12 +133,15 @@ async function boot() {
   const seed = choice.seed ?? CONFIG.seed ?? Math.floor(Math.random() * 1e6);
   const rng = createRng(seed);
 
+  await loadDoctrine();
   let entries;
   let profiles = {};
   if (authorized) {
     const sid = scenario.dataId ?? scenario.id;
     const manifest = await openJSON(access.key, `${scenario.base}victims.enc`, `${sid}/victims`);
     ({ profiles } = await openJSON(access.key, `${scenario.base}profiles.enc`, `${sid}/profiles`));
+    // règles de tri (data/doctrine.json) : une règle par situation, valable pour toutes ses fiches
+    ({ victims: manifest.victims, profiles } = applyDoctrine(manifest.victims, profiles));
     // corrections faites dans l'éditeur (⚙ Options) : brouillon de ce navigateur, sinon version publiée
     const corr = await activeCorrections(access.key, scenario.base, sid);
     ({ victims: manifest.victims, profiles } = applyCorrections(manifest.victims, profiles, corr));

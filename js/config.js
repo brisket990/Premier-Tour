@@ -131,8 +131,8 @@ export const CONFIG = {
   vitals: { sec: { fc: 15, fr: 20, spo2: 20, pa: 40 } },
 
   // --- Validation du tri ---
-  //  Doctrine SSE : une victime garrottée est au minimum UA
-  garrotedIsUA: true,
+  //  Les règles (tri attendu, tris acceptés, sources) sont dans data/doctrine.json
+  //  et se modifient dans le jeu : Options, Fiches victimes, « Doctrine de tri ».
   //  false = mode exercice : aucun retour sur la justesse du tri/des gestes avant le bilan
   immediateFeedback: false,
 };

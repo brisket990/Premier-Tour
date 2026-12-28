@@ -21,7 +21,7 @@ function keyActions(v) {
   const acts = Object.entries(v.actions).filter(([a]) => CONFIG.items[a]?.group !== 'position');
   const stops = acts.filter(([, e]) => e.type === 'stop');
   const chosen = stops.length ? stops : acts.filter(([, e]) => e.type === 'slow' && (e.factor ?? 1) >= 1.4);
-  const txt = chosen.map(([a, e]) => CONFIG.items[a]?.label + (e.count > 1 ? ` ×${e.count}` : '')).join(', ');
+  const txt = chosen.map(([a, e]) => CONFIG.items[a]?.label + (e.count > 1 ? ` ×${e.count}` : '')).join(stops.length ? ' ou ' : ', ');
   const p = pos ? CONFIG.items[pos[0]].label.toLowerCase() : '';
   return (stops.length ? [txt, p] : ['Évacuation prioritaire', txt, p]).filter(Boolean).join(' + ');
 }
@@ -130,7 +130,7 @@ export function createDebrief(state, { history } = {}) {
         </section>
         <section><h4>Ce qu'il fallait faire</h4>
           <ul>${f.should.map((s) => `<li>${s}</li>`).join('')}</ul>
-          <p class="fb-why">${esc(v.truth.why)}${v.truth.note ? `<br><span class="muted">${esc(v.truth.note)}</span>` : ''}</p>
+          <p class="fb-why">${esc(v.truth.why)}${v.truth.note ? `<br><span class="muted">${esc(v.truth.note)}</span>` : ''}${f.ref ? `<br><span class="muted small">Règle : ${esc(f.ref)}</span>` : ''}</p>
         </section>
         <section><h4>Oublis et erreurs</h4>
           ${f.issues.length ? `<ul>${f.issues.map((i) => `<li class="${i.kind === 'wrong' ? 'k-useless' : i.weight ? 'k-excessive' : 'muted'}">${esc(i.text)}</li>`).join('')}</ul>` : '<p class="k-stop">Aucun : prise en charge conforme.</p>'}

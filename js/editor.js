@@ -13,6 +13,8 @@ import { generatedCardURL, templateFor } from './cardgen.js';
 import { loadPublished, loadDraft, saveDraft, dropDraft, sealForPublish, emptyCorrections } from './corrections.js';
 import { loadGH, saveGH, forgetGH, checkGH, putFile, guessRepo } from './github.js';
 import { realClinical, realParams } from './realmode.js';
+import { loadDoctrine, applyDoctrine, doctrine, rule } from './doctrine.js';
+import { openDoctrine } from './doctrine-panneau.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clone = (o) => JSON.parse(JSON.stringify(o ?? null));
@@ -126,7 +128,7 @@ async function start(list, access) {
     const sid = s.id;
     const manifest = await openJSON(key, `${s.base}victims.enc`, `${sid}/victims`);
     ({ profiles } = await openJSON(key, `${s.base}profiles.enc`, `${sid}/profiles`));
-    orig = manifest.victims;
+    ({ victims: orig, profiles } = applyDoctrine(manifest.victims, profiles));
     byId = new Map(orig.map((e) => [e.id, e]));
     pub = await loadPublished(key, s.base, sid);
     const draft = await loadDraft(key, sid);
@@ -135,6 +137,7 @@ async function start(list, access) {
     if (draft && same(draft.victims, pub?.victims ?? {})) dropDraft(sid);    // brouillon déjà publié
     cardOpts = await cardOptsFor(s);
   }
+  await loadDoctrine();
   await loadScenario(sc);
 
   // ---------- modèle : fiche d'origine, fiche corrigée ----------
@@ -177,7 +180,9 @@ async function start(list, access) {
   function commit() {
     const id = sel, b = base(id), r = {};
     if (!same(cur.clinical, b.clinical)) r.clinical = cur.clinical;
-    if (!same(cur.truth, b.truth)) r.truth = cur.truth;
+    // seulement ce qui change : le reste continue de suivre la doctrine
+    const tr = Object.fromEntries(Object.entries(cur.truth).filter(([k, x]) => !same(x, b.truth[k])));
+    if (Object.keys(tr).length) r.truth = tr;
     if ((cur.injuries ?? '') !== (b.injuries ?? '')) r.injuries = cur.injuries;
     if (cur.profile !== b.profile) r.profile = cur.profile;
     if (!same(cur.evo, evoOf(profiles[cur.profile]))) r.evo = cur.evo;
@@ -237,6 +242,7 @@ async function start(list, access) {
         <span class="ed-status"></span>
         <span class="ed-top-actions">
           <button type="button" class="muted-btn ed-drop" hidden>Abandonner le brouillon</button>
+          <button type="button" class="muted-btn ed-doctrine" title="Règles de tri communes à toutes les fiches">⚖ Doctrine de tri</button>
           <button type="button" class="ed-primary ed-publish">⬆ Publier…</button>
           <button type="button" class="muted-btn ed-close" title="Fermer (Échap)">✕</button>
         </span>
@@ -360,7 +366,11 @@ async function start(list, access) {
           ${(() => { const auto = realClinical({ ...c, real: {} }); return ['vent', 'circ', 'neuro'].map((k) => field({ vent: 'A & B — Ventilation', circ: 'C — Circulation', neuro: 'D — Neurologie' }[k], `<textarea data-real="${k}" rows="2" placeholder="${esc(auto[k])}">${esc(c.real?.[k] ?? '')}</textarea>`)).join(''); })()}
         </details>`;
     } else if (tab === 'tri') {
+      const ru = rule(t.regle);
+      const follows = ru && ru.tri === t.triage && same([...ru.accepte].sort(), [...(t.accept ?? [])].sort());
       f.innerHTML = `
+        ${field('Règle de doctrine', `<select data-regle><option value="">— aucune (tri propre à la fiche) —</option>${doctrine().regles.map((r) => `<option value="${esc(r.id)}" ${r.id === t.regle ? 'selected' : ''}>${esc(r.titre)} → ${TRI_LABEL[r.tri]}</option>`).join('')}</select>`, 'commune à toutes les fiches de cette situation')}
+        ${ru ? `<p class="ed-hint">${follows ? 'Cette fiche suit la règle.' : '<b>Cette fiche s\'écarte de la règle</b> : son propre tri prime.'} <button type="button" class="linkish" data-open-regle>Voir ou modifier la règle</button></p>` : ''}
         ${field('Tri attendu (état de la fiche imprimée)', triSeg('truth.triage', t.triage))}
         ${field('Autres tris acceptés', `<div class="ed-checks">${TRI.filter(([k]) => k !== t.triage).map(([k, l]) => `<label class="ed-chk"><input type="checkbox" data-accept="${k}" ${t.accept?.includes(k) ? 'checked' : ''} /><span class="dot t-${k}"></span>${l}</label>`).join('')}</div>`, 'comptés « défendables » au bilan')}
         <label class="ed-chk big"><input type="checkbox" data-p="truth.limit" ${t.limit ? 'checked' : ''} /> Cas limite (à discuter en débriefing)</label>
@@ -455,7 +465,7 @@ async function start(list, access) {
       </ol>
       <button type="button" class="ed-add" data-add-st>+ Ajouter une étape</button>
       ${field('Sans prise en charge', `<textarea data-evo="if_nothing" rows="2">${esc(ev.if_nothing)}</textarea>`, 'résumé affiché au bilan')}
-      <label class="ed-chk big"><input type="checkbox" data-evo-garroted ${ev.garroted ? 'checked' : ''} /> Garrot déjà posé à l'arrivée (une victime garrottée reste UA)</label>
+      <label class="ed-chk big"><input type="checkbox" data-evo-garroted ${ev.garroted ? 'checked' : ''} /> Garrot déjà posé à l'arrivée (tri selon la doctrine, règle « Garrot efficace »)</label>
       <p class="ed-hint">Un geste qui <b>arrête</b> l'aggravation (onglet Gestes) stoppe l'évolution ; un geste qui <b>ralentit</b> repousse les étapes suivantes.</p>`;
     f.querySelector('[data-profile]').onchange = (e) => {
       const name = e.target.value;
@@ -572,6 +582,12 @@ async function start(list, access) {
   $('.ed-form').addEventListener('change', (e) => {
     const el = e.target;
     if (el.matches('select[data-p]')) { const [g, k] = el.dataset.p.split('.'); cur[g][k] = el.value; commit(); if (tab === 'fiche') renderForm(); }
+    if (el.matches('[data-regle]')) {
+      const r = rule(el.value);
+      cur.truth.regle = el.value;
+      if (r) Object.assign(cur.truth, { triage: r.tri, accept: clone(r.accepte), why: r.pourquoi });
+      commit(); renderForm(); refreshRow(sel);
+    }
     if (el.matches('[data-accept]')) {
       const s = new Set(cur.truth.accept ?? []);
       el.checked ? s.add(el.dataset.accept) : s.delete(el.dataset.accept);
@@ -581,6 +597,7 @@ async function start(list, access) {
     if (el.matches('[data-p="injuries"]')) renderForm();
   });
   $('.ed-form').addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-regle]')) { showDoctrine(cur.truth.regle); return; }
     const b = e.target.closest('[data-seg="truth.triage"] [data-v]');
     if (!b) return;
     cur.truth.triage = b.dataset.v;
@@ -606,6 +623,31 @@ async function start(list, access) {
       </ol>${st.length ? '' : '<p class="muted small">Pas d\'aggravation prévue.</p>'}`;
   }
   $('.ed-view').onclick = () => { view = view === 'dos' ? 'face' : 'dos'; renderPreview(); };
+
+  // ---------- doctrine de tri (règles communes) ----------
+  async function showDoctrine(focus = null) {
+    await save();
+    // fiches rattachées à chaque règle, sur toutes les cartes
+    const counts = new Map();
+    for (const s of list) {
+      const c = s === sc ? corr : (await loadDraft(key, s.id)) ?? (await loadPublished(key, s.base, s.id));
+      let vs = [];
+      try { vs = (await openJSON(key, `${s.base}victims.enc`, `${s.id}/victims`)).victims; } catch { /* carte absente */ }
+      for (const v of vs) {
+        const id = c?.victims?.[v.id]?.truth?.regle ?? v.truth?.regle;
+        if (!id) continue;
+        const n = counts.get(id) ?? { total: 0, by: new Map() };
+        n.total++;
+        n.by.set(s.name, [...(n.by.get(s.name) ?? []), v.id]);
+        counts.set(id, n);
+      }
+    }
+    for (const n of counts.values()) n.detail = [...n.by].map(([k, l]) => `${k} : ${l.slice(0, 12).join(', ')}${l.length > 12 ? `… (${l.length})` : ''}`).join(' · ');
+    openDoctrine({ box: $('.ed-dialog'), key, counts, focus,
+      onSetup: async () => setupDialog(await loadGH(key)),
+      onClose: async () => { await loadScenario(sc); cur = effective(sel); renderList(); renderForm(); schedulePreview(0); setStatus(); } });
+  }
+  $('.ed-doctrine').onclick = () => showDoctrine();
 
   // ---------- publier / abandonner ----------
   function confirmBox(title, text, ok, onOk, onCancel) {
@@ -735,7 +777,7 @@ async function start(list, access) {
     if (e.key !== 'Escape') return;
     e.stopPropagation();
     const d = $('.ed-dialog');
-    if (d && !d.hidden) { d.hidden = true; return; }
+    if (d && !d.hidden) { const x = d.querySelector('[data-x]'); if (x) x.click(); else d.hidden = true; return; }
     $('.ed-close').click();
   };
   $('.ed-sc')?.addEventListener('change', async (e) => {
