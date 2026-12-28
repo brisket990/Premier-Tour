@@ -124,7 +124,7 @@ async function boot() {
   let access = null;
   try {
     // accès libre : sans code saisi, le jeu complet s'ouvre (le champ code reste pour les codes formateurs)
-    access = await unlock(await fetchJSON(CONFIG.access.keysSrc), choice.code?.trim() ? choice.code : CONFIG.access.openCode);
+    access = await unlock(await fetchJSON(CONFIG.access.keysSrc, { cache: 'no-cache' }), choice.code?.trim() ? choice.code : CONFIG.access.openCode);
   } catch (err) {
     console.warn('Déverrouillage impossible :', err);
   }

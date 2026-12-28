@@ -1174,3 +1174,4 @@ body.mobile .wound-menu { align-content: start; }
 .doc-hist { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
 @media (max-width: 700px) { .doc-s { grid-template-columns: 1fr 1fr; } }
 .doc .linkish { font-size: 13px; }
+.ed-code-form { display: grid; gap: 12px; }

@@ -15,11 +15,12 @@ import { loadGH, saveGH, forgetGH, checkGH, putFile, guessRepo } from './github.
 import { realClinical, realParams } from './realmode.js';
 import { loadDoctrine, applyDoctrine, doctrine, rule } from './doctrine.js';
 import { openDoctrine } from './doctrine-panneau.js';
+import { openCodeDialog } from './code-panneau.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clone = (o) => JSON.parse(JSON.stringify(o ?? null));
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-const fetchJSON = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} : HTTP ${r.status}`); return r.json(); };
+const fetchJSON = async (u, opts) => { const r = await fetch(u, opts); if (!r.ok) throw new Error(`${u} : HTTP ${r.status}`); return r.json(); };
 const session = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* */ } } };
 
@@ -67,7 +68,7 @@ export async function openEditor({ scenarios }) {
 // Le jeu est libre, pas les réglages : le code de l'accès libre n'ouvre ni les fiches ni la doctrine
 async function tryUnlock(code) {
   if (CONFIG.access.openCode && normalize(code) === normalize(CONFIG.access.openCode)) return null;
-  try { return await unlock(await fetchJSON(CONFIG.access.keysSrc), code); } catch { return null; }
+  try { return await unlock(await fetchJSON(CONFIG.access.keysSrc, { cache: 'no-cache' }), code); } catch { return null; }
 }
 
 function close() {
@@ -245,6 +246,7 @@ async function start(list, access) {
         <span class="ed-top-actions">
           <button type="button" class="muted-btn ed-drop" hidden>Abandonner le brouillon</button>
           <button type="button" class="muted-btn ed-doctrine" title="Règles de tri communes à toutes les fiches">⚖ Doctrine de tri</button>
+          <button type="button" class="muted-btn ed-code-change" title="Changer le code qui ouvre les fiches et la doctrine">🔑 Changer le code</button>
           <button type="button" class="ed-primary ed-publish">⬆ Publier…</button>
           <button type="button" class="muted-btn ed-close" title="Fermer (Échap)">✕</button>
         </span>
@@ -646,10 +648,17 @@ async function start(list, access) {
     }
     for (const n of counts.values()) n.detail = [...n.by].map(([k, l]) => `${k} : ${l.slice(0, 12).join(', ')}${l.length > 12 ? `… (${l.length})` : ''}`).join(' · ');
     openDoctrine({ box: $('.ed-dialog'), key, counts, focus,
-      onSetup: async () => setupDialog(await loadGH(key)),
+      onSetup: async () => setupDialog(await loadGH(key), () => showDoctrine()),
       onClose: async () => { await loadScenario(sc); cur = effective(sel); renderList(); renderForm(); schedulePreview(0); setStatus(); } });
   }
   $('.ed-doctrine').onclick = () => showDoctrine();
+
+  // ---------- code formateur ----------
+  async function showCode() {
+    await save();
+    openCodeDialog({ box: $('.ed-dialog'), key, onSetup: async () => setupDialog(await loadGH(key), showCode) });
+  }
+  $('.ed-code-change').onclick = showCode;
 
   // ---------- publier / abandonner ----------
   function confirmBox(title, text, ok, onOk, onCancel) {
@@ -732,7 +741,7 @@ async function start(list, access) {
     };
   }
 
-  function setupDialog(cfg) {
+  function setupDialog(cfg, back = publishDialog) {
     const d = $('.ed-dialog');
     d.innerHTML = `<form class="ed-dlg wide" autocomplete="off">
       <h3>Publication directe sur GitHub</h3>
@@ -756,7 +765,7 @@ async function start(list, access) {
     d.hidden = false;
     const f = d.querySelector('form');
     f.querySelector(cfg?.repo || guessRepo() ? '[name=token]' : '[name=repo]').focus();
-    d.querySelector('[data-back]').onclick = () => publishDialog();
+    d.querySelector('[data-back]').onclick = () => back();
     f.onsubmit = async (e) => {
       e.preventDefault();
       const msg = f.querySelector('.ed-gh-msg');
@@ -770,7 +779,7 @@ async function start(list, access) {
       if (!r.ok) { msg.className = 'ed-gh-msg bad'; msg.textContent = r.msg; return; }
       c.branch = r.branch;
       await saveGH(key, c);
-      publishDialog();
+      back();
     };
   }
 

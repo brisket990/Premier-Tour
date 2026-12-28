@@ -44,6 +44,11 @@ async function gh(cfg, path, opts = {}) {
   return { status: r.status, body };
 }
 
+const contentsURL = (cfg, path) => {
+  const p = [cfg.dir, path].filter(Boolean).join('/').replace(/\/+/g, '/').replace(/^\//, '');
+  return `/repos/${cfg.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
+};
+
 /** Vérifie le dépôt et le droit d'écriture ; complète la branche par défaut. */
 export async function checkGH(cfg) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(cfg.repo ?? '')) return { ok: false, msg: 'Dépôt : écrire compte/nom-du-dépôt.' };
@@ -57,10 +62,17 @@ export async function checkGH(cfg) {
   return { ok: true, branch: cfg.branch || res.body.default_branch || 'main' };
 }
 
+/** Lit un fichier du dépôt, tel qu'il est maintenant (sans attendre le site) ; null s'il n'existe pas. */
+export async function getFile(cfg, path) {
+  const cur = await gh(cfg, `${contentsURL(cfg, path)}?ref=${encodeURIComponent(cfg.branch)}`, { cache: 'no-store' });
+  if (cur.status === 404) return null;
+  if (cur.status !== 200) throw new Error(cur.status === 401 ? 'Jeton refusé (expiré ?).' : `GitHub : erreur ${cur.status}`);
+  return unb64(cur.body.content.replace(/\s/g, ''));
+}
+
 /** Écrit (crée ou remplace) un fichier du dépôt. */
 export async function putFile(cfg, path, bytes, message) {
-  const p = [cfg.dir, path].filter(Boolean).join('/').replace(/\/+/g, '/').replace(/^\//, '');
-  const url = `/repos/${cfg.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
+  const url = contentsURL(cfg, path);
   let sha;
   const cur = await gh(cfg, `${url}?ref=${encodeURIComponent(cfg.branch)}`);
   if (cur.status === 200) sha = cur.body.sha;

@@ -12,8 +12,8 @@ export function loadImage(src) {
   });
 }
 
-export async function fetchJSON(src) {
-  const res = await fetch(src);
+export async function fetchJSON(src, opts) {
+  const res = await fetch(src, opts);
   if (!res.ok) throw new Error(`${src} : HTTP ${res.status}`);
   return res.json();
 }

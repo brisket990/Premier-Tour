@@ -10,6 +10,7 @@
 
 const KEY_AAD = new TextEncoder().encode('smur-tri/key/v1');
 const enc = (s) => new TextEncoder().encode(s);
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export const normalize = (code) => code.trim().toUpperCase();
 
@@ -44,19 +45,33 @@ export async function open(key, blob, aad) {
 
 /**
  * Essaie le code sur chaque entrée de keys.json.
- * Retourne { key, label } si le code est bon, sinon null.
+ * Retourne { key, label, index } si le code est bon, sinon null.
  */
 export async function unlock(keysDoc, code) {
   if (!code || !code.trim()) return null;
   const pass = normalize(code);
-  for (const e of keysDoc.entries) {
+  for (const [index, e] of keysDoc.entries.entries()) {
     try {
       const kek = await deriveKey(pass, unb64(e.salt), keysDoc.iterations);
       const key = await open(kek, unb64(e.wrapped), KEY_AAD);
-      return { key, label: e.label };
+      return { key, label: e.label, index };
     } catch { /* mauvais code pour cette entrée */ }
   }
   return null;
+}
+
+/**
+ * Remplace un code par un autre : la clé des fichiers ne change pas, elle est seulement
+ * rechiffrée avec le nouveau code. Les autres entrées (accès libre) sont gardées.
+ * Retourne { doc, key }, ou null si `current` n'ouvre aucune entrée.
+ */
+export async function changeCode(keysDoc, current, next) {
+  const found = await unlock(keysDoc, current);
+  if (!found) return null;
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const wrapped = await seal(await deriveKey(normalize(next), salt, keysDoc.iterations), found.key, KEY_AAD);
+  const entries = keysDoc.entries.map((e, i) => (i === found.index ? { label: 'Formateur', salt: b64(salt), wrapped: b64(wrapped) } : e));
+  return { doc: { ...keysDoc, entries }, key: found.key };
 }
 
 export async function fetchSealed(url) {
