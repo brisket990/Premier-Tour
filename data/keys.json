@@ -9,9 +9,10 @@
    "wrapped": "PgouS9mx6RzvIvJ+R8Oi2E5J7Hc4FIP1f+eVPl5sHfJD+aIy/M823rPCFwDR1fAUNamlcECbM3AaiXRD"
   },
   {
-   "label": "Démonstration",
-   "salt": "p78qfpEohBbvWwESKb8QJw==",
-   "wrapped": "T3yelHqCKdpscEeNACnU5b5EyG/rkI1dq8pXiDPJ7azPo387ium/dGFAZB/O2MxoJ7bZ34KF3oztGv5Z"
+   "role": "proprietaire",
+   "label": "Propriétaire",
+   "salt": "Z4VlbU1yxqPdAJGg1my30w==",
+   "wrapped": "TerVspb+jH83FoXxIZQG2lLcJexpejn9Qmdc2C3Y/sqTUhPZKvMnILJmcrQKr6jQoduWiSNndv97pBx3"
   }
  ]
 }
