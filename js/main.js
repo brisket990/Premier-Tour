@@ -7,6 +7,7 @@ import { CONFIG, STATUS } from './config.js';
 import { createRng } from './rng.js';
 import { loadImage, fetchJSON, makeThumb, mapPool, placeholderCard, placeholderPlan } from './assets.js';
 import { placeVictims } from './placement.js';
+import { creerDecedes } from './decedes.js';
 import { placeMPAP, makeExtraDead } from './mpap.js';
 import { createVictim, createGameState, assignTriage, markSeen, logEvent } from './state.js';
 import { updateSim } from './sim.js';
@@ -153,7 +154,11 @@ async function boot() {
       const n = scenario.mpap?.extraDead ?? 50;
       const last = Math.max(...manifest.victims.map((v) => parseInt(v.id.replace(/\D/g, ''), 10) || 0));
       entries = entries.concat(makeExtraDead(n, rng, last + 1));
-    } else entries = selectVictims(manifest.victims, count, rng);
+    } else {
+      entries = selectVictims(manifest.victims, count, rng);
+      // décédés en plus au point d'impact (scenario.json → decedes)
+      entries = entries.concat(applyDoctrine(creerDecedes(scenario, count, rng, manifest.victims), profiles).victims);
+    }
   } else {
     // non autorisé : de simples identifiants, les données restent chiffrées
     entries = rng.shuffle(scenario.public.ids.slice()).slice(0, count).map((id) => ({ id }));
@@ -252,7 +257,7 @@ async function boot() {
   const sol = nav && scenario.placement === 'sol' ? (x, y) => nav.nodeAt(x, y, nav.topZ(x, y), 0.1) >= 0 : null;
   const placements = MPAP && authorized
     ? placeMPAP(entries, zones, plan, card, rng, scenario, avoid.map((a) => ({ ...a, r: (scenario.mpap?.pmaClearMeters ?? 4) * pxPerM })), sol)
-    : placeVictims(entries, zones, plan, card, CONFIG, rng, avoid, sol);
+    : placeVictims(entries, zones, plan, card, CONFIG, rng, avoid, sol, pxPerM, scenario.decedes);
   const zoneLabel = Object.fromEntries(zones.map((z) => [z.id, z.label]));
   const victims = entries.map((e, i) => {
     const v = createVictim(e, placements[i], { ...visuals[i], back: backThumb, ...card });
@@ -268,7 +273,8 @@ async function boot() {
   });
   // les cartes "devant" sont dessinées en dernier ; une carte cachée est dessinée juste avant son couvercle
   victims.sort((a, b) => (a.sortY - b.sortY) || ((b.hiddenUnder ? 1 : 0) - (a.hiddenUnder ? 1 : 0)));
-  const stock = scaledStock(entries.length, scenario);
+  const realCount = entries.filter((e) => !e.extra).length;
+  const stock = scaledStock(realCount, scenario);
   const player = { name: choice.name, authorized, label: access?.label ?? null };
   const state = createGameState({ plan, zones, victims, stock, player });
   state.clock.running = false;           // démarre à l'engagement (fin du briefing)
@@ -282,7 +288,6 @@ async function boot() {
   if (MPAP) for (const k of Object.keys(state.inventory)) state.inventory[k] = Infinity;   // matériel illimité
   state.seed = seed;
   state.count = entries.length;
-  const realCount = entries.filter((e) => !e.extra).length;
   state.scenario = { id: scenario.id, name: scenario.name, random: !choice.scenarioId };
   state.gameNumber = gameNumber(scenario, seed, realCount);
   state.startedAt = Date.now();
@@ -469,10 +474,13 @@ async function boot() {
     },
   });
 
+  // victime visée : en 3D, celle dont le corps est sous le curseur (deux corps proches ne se masquent pas) ;
+  // sinon la carte ou le personnage dessiné sur le plan
+  const pickAt = (sx, sy) => camera.pick?.(sx, sy) ?? pickVictim(state, ...(camera.ground?.(sx, sy) ?? camera.screenToWorld(sx, sy)));
+
   const mouse = attachInput(canvas, camera, CONFIG, {
     onGrab: MPAP ? (sx, sy) => {
-      const [wx, wy] = camera.screenToWorld(sx, sy);
-      const v = pickVictim(state, wx, wy);
+      const v = pickAt(sx, sy);
       if (!v) return null;
       const i = state.victims.indexOf(v);            // la carte saisie passe au-dessus
       state.victims.splice(i, 1); state.victims.push(v);
@@ -480,7 +488,7 @@ async function boot() {
     } : null,
     onMove: (m, dragging) => {
       const [wx, wy] = camera.screenToWorld(m.x, m.y);
-      const v = dragging ? null : pickVictim(state, wx, wy);
+      const v = dragging ? null : pickAt(m.x, m.y);
       state.ui.hoveredId = v?.id ?? null;
       state.ui.hoverNote = v && !MPAP && !team.inReach(v)
         ? `Hors de portée · ${Math.round(team.distMeters(v))} m · votre équipe y est en ≈ ${Math.ceil(team.etaTo(v))} s`
@@ -499,7 +507,7 @@ async function boot() {
         console.log('Point du plan :', txt);
         return;
       }
-      const v = pickVictim(state, wx, wy);
+      const v = pickAt(sx, sy);
       // périmètre : on n'examine que les victimes à portée ; sinon l'équipe s'y rend
       if (MPAP) { if (v) examine(v); return; }      // MPAP : pas de déplacement
       if (HOST) { if (v) examine(v); return; }       // formateur : observe tout, sans se déplacer
@@ -856,7 +864,7 @@ async function boot() {
     }
   }
 
-  if (authorized) window.sim = { state, camera, modal, debrief, team, evac, rescuers, smur, pompiers, examine, get mpHost() { return mpHost; }, get view3d() { return view3d; }, get mpPlayer() { return mpPlayer; } }; // accès console (formateur / tests)
+  if (authorized) window.sim = { state, camera, get pickAt() { return pickAt; }, modal, debrief, team, evac, rescuers, smur, pompiers, examine, get mpHost() { return mpHost; }, get view3d() { return view3d; }, get mpPlayer() { return mpPlayer; } }; // accès console (formateur / tests)
   else $('hud-debrief').hidden = true;
 
   // Retour au menu (tous modes), avec confirmation

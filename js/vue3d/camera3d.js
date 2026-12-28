@@ -79,14 +79,15 @@ export class Camera3D extends Camera {
     return [hit.x / this.k, hit.z / this.k];
   }
 
-  // Sol visé ; si un personnage est sous le curseur, renvoie son centre :
-  // le test de clic 2D (pickVictim) le retrouve alors à coup sûr.
+  // Sol visé ; si un personnage est sous le curseur, renvoie son centre
   screenToWorld(sx, sy) {
-    if (this.picker) {
-      const v = this.picker(this.setRay(sx, sy));
-      if (v) return [v.x, v.y];
-    }
-    return this.ground(sx, sy);
+    const v = this.pick(sx, sy);
+    return v ? [v.x, v.y] : this.ground(sx, sy);
+  }
+
+  /** Victime sous le curseur, ou null */
+  pick(sx, sy) {
+    return this.picker ? this.picker(this.setRay(sx, sy)) : null;
   }
 
   /** Plancher visé sous le curseur { x, y, z } (décor 3D), ou null */

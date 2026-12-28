@@ -70,6 +70,7 @@
    "Les valides montent à pied vers le PRV, les brancards vers le PMA : les deux sont côte à côte, couloir ouest."
   ]
  },
+ "decedes": {"_comment": "Décédés ajoutés aux victimes demandées, au point où l'engin a explosé (BOMBE d'outils/blender/metro.py). nombre 0 pour les retirer.", "type": "explosion", "ou": "au centre de l'explosion", "nombre": 5, "largeurM": 1.1, "chemin": [[0.5795, 0.5583], [0.6477, 0.5583]]},
  "zones": [
   {
    "id": "epicentre",

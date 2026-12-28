@@ -15,6 +15,7 @@ export const CONFIG = {
   seed: null,                 // null = disposition aléatoire ; rejouer une partie : champ « N° de partie » du menu
   cardWidthRatio: 0.018,      // largeur d'une carte au sol / largeur du plan
   cardMaxRotationDeg: 20,     // désordre visuel des cartes
+  bodySpacingMeters: 1.7,     // écart visé entre deux victimes (m) ; moins si la zone est pleine
   cardMinSpacing: 0.7,        // espacement mini entre cartes (× largeur carte)
 
   // --- Chargement ---

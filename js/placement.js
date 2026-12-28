@@ -5,20 +5,28 @@
 //  - Une victime avec `x`/`y` (0..1) renseignés garde cette position exacte.
 //  - `sol(x, y)` (scénarios « placement »: « sol ») : n'accepte que les points
 //    praticables (pas dans un siège, un pilier ou entre le quai et la rame).
+//  - Une victime `impact` (décédés du camion ou de l'explosion) est posée en premier, au point d'impact.
 //  - Les autres sont réparties selon le poids (`weight`) de chaque zone.
 
-export function placeVictims(entries, zones, plan, card, cfg, rng, avoid = [], sol = null) {
+import { pointImpact } from './decedes.js';
+
+export function placeVictims(entries, zones, plan, card, cfg, rng, avoid = [], sol = null, pxPerM = 0, decedes = null) {
   const zoneById = new Map(zones.map((z) => [z.id, z]));
-  const assigned = assignZones(entries, zones, rng);
+  const assigned = assignZones(entries.filter((e) => !e.impact), zones, rng);     // les décédés de l'impact sont en fin de liste
   const placed = [];
-  const minDist = card.w * cfg.cardMinSpacing;
+  // un corps allongé mesure 1,70 m : assez d'écart pour ne pas se chevaucher et pour viser chacun
+  const minDist = Math.max(card.w * cfg.cardMinSpacing, (cfg.bodySpacingMeters ?? 0) * pxPerM);
   const maxRot = (cfg.cardMaxRotationDeg * Math.PI) / 180;
 
-  return entries.map((entry, i) => {
-    const zone = zoneById.get(assigned[i]);
+  const out = [];
+  const poser = (entry, i) => {
+    let zone = zoneById.get(assigned[i]);
     let pos;
     if (entry.x != null && entry.y != null) {
       pos = { x: entry.x * plan.w, y: entry.y * plan.h };
+    } else if (entry.impact) {
+      pos = pointImpact(decedes, plan, placed, minDist, pxPerM, rng, avoid, sol);
+      zone = zoneAt(zones, pos.x / plan.w, pos.y / plan.h);
     } else {
       pos = samplePoint(zone, plan, card, placed, minDist, rng, avoid, sol);
     }
@@ -29,7 +37,21 @@ export function placeVictims(entries, zones, plan, card, cfg, rng, avoid = [], s
       y: pos.y,
       rot: entry.rot ?? rng.range(-maxRot, maxRot),
     };
-  });
+  };
+  // les décédés de l'impact d'abord : les autres victimes se répartissent autour
+  entries.forEach((e, i) => { if (e.impact) out[i] = poser(e, i); });
+  entries.forEach((e, i) => { if (!e.impact) out[i] = poser(e, i); });
+  return out;
+}
+
+// Zone qui contient le point (0..1), à défaut la plus proche
+function zoneAt(zones, x, y) {
+  let best = zones[0], bd = Infinity;
+  for (const z of zones) for (const [rx, ry, rw, rh] of z.rects) {
+    const d = Math.hypot(Math.max(rx - x, 0, x - rx - rw), Math.max(ry - y, 0, y - ry - rh));
+    if (d < bd) { bd = d; best = z; }
+  }
+  return best;
 }
 
 // Tirage au sort des zones pour les victimes sans zone imposée,
@@ -75,7 +97,7 @@ function samplePoint(zone, plan, card, placed, minDist, rng, avoid = [], sol = n
   let bestD = -1;
   let fallback = null, fallbackD = -1;
   const inAvoid = (x, y) => avoid.some((a) => Math.hypot(a.x - x, a.y - y) < a.r);
-  for (let t = 0; t < (sol ? 240 : 80); t++) {
+  for (let t = 0; t < 240; t++) {
     let pick = rng.next() * total;
     let r = rects[0];
     for (let k = 0; k < rects.length; k++) {

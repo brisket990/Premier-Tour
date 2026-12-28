@@ -635,7 +635,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     S.push([L[3][0], L[3][1], 0.6], [L[4][0], L[4][1], 0.6], [L[5][0], L[5][1], 0.5], [L[6][0], L[6][1], 0.5]);
     const px = 1 / k;
     // corps des victimes déjà posées au même niveau : on ne se couche pas dessus
-    const near = 0.3 * px, others = [];
+    const near = 0.36 * px, others = [];
     for (const q of people.values()) {
       if (q === p || !q.fitPts || !q.group.visible) continue;
       if (Math.hypot(q.v.x - v.x, q.v.y - v.y) > 3.5 * px) continue;
@@ -645,21 +645,23 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       for (const [x, z, h] of others) if (Math.abs(h - z0) < 0.5 && Math.abs(x - wx) < near && Math.abs(z - wz) < near && Math.hypot(x - wx, z - wz) < near) return 1;
       return 0;
     };
+    let touche = 0;                                // part due aux autres corps
     const blocked = (th, ox, oz, pts) => {
       const c = Math.cos(th), sn = Math.sin(th);
       const X = v.x + ox * px, Y = v.y + oz * px;
       const z0 = nav.topZ(X + (L[2][0] * c + L[2][1] * sn) * px, Y + (-L[2][0] * sn + L[2][1] * c) * px);
       let bad = 0;
+      touche = 0;
       for (const [x, z, w] of S) {
         const wx = X + (x * c + z * sn) * px, wz = Y + (-x * sn + z * c) * px;
         if (nav.nodeAt(wx, wz, z0, 0.2) < 0) bad += w;
-        else if (others.length) bad += body(wx, wz, z0) * w;
+        else if (others.length) touche += body(wx, wz, z0) * w;
         pts?.push([wx, wz, z0]);
       }
-      return bad;
+      return bad + touche;
     };
     let best = { th: 0, ox: 0, oz: 0 }, bs = blocked(0, 0, 0);
-    if (bs >= 1.5) {
+    if (bs >= 1.5 || touche > 0) {
       bs = bs * 10;
       for (let a = 0; a < 24; a++) {
         const th = (a < 12 ? a : a - 24) * Math.PI / 12;
@@ -715,7 +717,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       const vu = champ.suivre(p, p.group.position) && style === '3d';
       if (clip !== p.cur || p.fitAt != null || mdx || mdy) p.poseAt = now;
       p.wait = (p.wait ?? 0) + dt0;
-      if (still && now - p.poseAt > 3 && (frameNo + p.no) % (vu ? (p.lod === 2 ? 2 : 1) : 10)) continue;
+      if (still && now - p.poseAt > 3 && (frameNo + p.no) % (vu && v.status !== STATUS.DEAD ? (p.lod === 2 ? 2 : 1) : 10)) continue;
       const dt = Math.min(0.4, p.wait);
       p.wait = 0;
       if (clip !== p.cur) {
@@ -733,11 +735,13 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       // placement vérifié une fois la pose en place (et à chaque déplacement de la victime)
       const fitKey = still ? `${v.x | 0},${v.y | 0},${p.cur}` : null;
       if (fitKey !== p.fitKey) { p.fitKey = fitKey; p.fitAt = fitKey ? now + 0.7 : null; if (!fitKey) { p.fit = null; p.fitPts = null; } }
-      if (p.fitAt != null && now >= p.fitAt) { p.fitAt = null; fitVictim(p, v); }
+      const placee = p.fitAt != null && now >= p.fitAt;
+      if (placee) { p.fitAt = null; fitVictim(p, v); }
       acc.update(p, v, now);                       // sac, masque et bouteille d'O2, couverture de survie
       bl.update(p, v, now, dt);                    // plaies, flaques, pansements, garrots
       // zone cliquable : boîte de la pose, recalculée au changement d'attitude
-      if (p.boxClip !== p.cur || p.boxAge++ > 120) {
+      // (le corps ne rejoint sa place ajustée qu'à l'image suivante : on attend celle-ci)
+      if (!placee && (p.boxClip !== p.cur || p.boxAge++ > 120)) {
         p.group.updateMatrixWorld(true);
         p.hit.copy(boitePose(p, box)).expandByScalar(0.08);
         p.boxClip = p.cur; p.boxAge = 0;
@@ -951,14 +955,31 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     }
   }
 
-  // --- clic : rayon contre les boîtes des personnages ---
+  // --- clic : rayon contre les boîtes des personnages, puis contre leur corps ---
+  // La boîte d'une victime allongée déborde souvent sur sa voisine : entre plusieurs boîtes
+  // touchées, on garde le corps (tête, buste, bras, jambes) le plus proche du curseur.
+  const MEMBRES = [['head', 'spine_03', 0.16], ['spine_03', 'pelvis', 0.2], ['pelvis', 'calf_l', 0.12], ['calf_l', 'foot_l', 0.09],
+    ['pelvis', 'calf_r', 0.12], ['calf_r', 'foot_r', 0.09], ['spine_03', 'hand_l', 0.1], ['spine_03', 'hand_r', 0.1]];
+  const mA = new THREE.Vector3(), mB = new THREE.Vector3();
+  function ecartCorps(p, ray) {
+    p.os ??= new Map(MEMBRES.flat().filter((n) => typeof n === 'string').map((n) => [n, p.obj.getObjectByName(n)]));
+    let e = Infinity;
+    for (const [a, b, r] of MEMBRES) {
+      const A = p.os.get(a), B = p.os.get(b);
+      if (!A || !B) continue;
+      mA.setFromMatrixPosition(A.matrixWorld); mB.setFromMatrixPosition(B.matrixWorld);
+      e = Math.min(e, Math.max(0, Math.sqrt(Math.max(0, ray.distanceSqToSegment(mA, mB))) - r));
+    }
+    return e;
+  }
   camera.picker = (ray) => {
     if (style !== '3d') return api.hit2D ? api.hit2D(camera.raySX, camera.raySY) : null;
     let best = null, bestD = Infinity;
     for (const p of people.values()) {
       if (!p.group.visible || !p.ready || p.hit.isEmpty()) continue;
       if (!ray.ray.intersectBox(p.hit, hitPt)) continue;
-      const d = hitPt.distanceToSquared(ray.ray.origin);
+      // le corps d'abord ; à égalité (corps superposés), le plus près de la caméra
+      const d = ecartCorps(p, ray.ray) * 1000 + hitPt.distanceTo(ray.ray.origin);
       if (d < bestD) { bestD = d; best = p.v; }
     }
     return best;
