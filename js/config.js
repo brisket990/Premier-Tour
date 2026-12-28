@@ -83,7 +83,8 @@ export const CONFIG = {
   // --- Accès et chiffrement (voir README et outils/chiffrer.py) ---
   //  Fiches et données de tri sont chiffrées (AES-256) : seul un code valide
   //  permet de les lire. Sans code valide, chaque carte retournée révèle une
-  //  menace et le joueur est tué.
+  //  menace et le joueur est tué. Avec un accès libre (openCode), le jeu s'ouvre
+  //  toujours : la menace n'apparaît que si openCode vaut null.
   access: {
     keysSrc: 'data/keys.json',        // clé des fichiers, protégée par chaque code
     threatSrc: 'images/menace.png',   // image facultative ; sinon une carte "menace" est dessinée
