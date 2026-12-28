@@ -21,7 +21,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
  * box : élément de dialogue ; key : clé des fichiers (jeton GitHub chiffré) ;
  * counts : Map(règle → { total, detail }) ; onSetup : réglage du jeton ; onClose(changé)
  */
-export async function openDoctrine({ box, key, counts, onSetup, onClose, focus = null }) {
+export async function openDoctrine({ box, key, counts, onSetup, onClose, focus = null, canPublish = true }) {
   const pub = (await loadPublishedDoctrine()) ?? doctrine();
   let cur = clone(loadDoctrineDraft() ?? pub);
   const start = JSON.stringify(cur.regles);
@@ -57,7 +57,7 @@ export async function openDoctrine({ box, key, counts, onSetup, onClose, focus =
     <div class="ed-dlg-actions">
       <button type="button" class="muted-btn" data-drop hidden>Abandonner le brouillon</button>
       <button type="button" class="muted-btn" data-x>Fermer</button>
-      <button type="button" class="ed-primary" data-publish>⬆ Publier la doctrine…</button>
+      <button type="button" class="ed-primary" data-publish ${canPublish ? '' : 'hidden'}>⬆ Publier la doctrine…</button>
     </div></div>`;
   box.hidden = false;
   const $ = (s) => box.querySelector(s);

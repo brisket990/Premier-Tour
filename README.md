@@ -71,7 +71,7 @@ De 15 à 150 victimes, tirées au hasard à chaque partie — ou rejouez exactem
 
 ## 🔐 Contenu protégé
 
-Les fiches et le tri attendu sont **chiffrés (AES-256)** : le jeu est public, mais les cas cliniques ne se lisent qu'avec le **code d'accès fourni par le formateur**. L'accès libre (`access.openCode` dans `js/config.js`) permet de jouer sans code ; les réglages (fiches victimes et doctrine de tri) demandent toujours le code formateur. Pour le changer : ⚙ Options → fiches et doctrine → « 🔑 Changer le code » (envoi sur GitHub, ou fichier `data/keys.json` à remplacer).
+Les fiches et le tri attendu sont **chiffrés (AES-256)** : le jeu est public, mais les cas cliniques ne se lisent qu'avec le **code d'accès fourni par le formateur**. L'accès libre (`access.openCode` dans `js/config.js`) permet de jouer sans code ; les réglages (fiches victimes et doctrine de tri) demandent un code. Le **code propriétaire** donne tous les droits (corriger, publier, gérer les codes) ; le **code formateur** permet de voir les fiches et d'essayer des changements dans son navigateur, sans publier. Pour les choisir : ⚙ Options → fiches et doctrine → « 🔑 Codes d'accès » (envoi sur GitHub, ou fichier `data/keys.json` à remplacer).
 
 ## 💻 Jouer sur son ordinateur, hors ligne
 

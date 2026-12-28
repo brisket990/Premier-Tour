@@ -68,7 +68,10 @@ export async function openEditor({ scenarios }) {
 // Le jeu est libre, pas les réglages : le code de l'accès libre n'ouvre ni les fiches ni la doctrine
 async function tryUnlock(code) {
   if (CONFIG.access.openCode && normalize(code) === normalize(CONFIG.access.openCode)) return null;
-  try { return await unlock(await fetchJSON(CONFIG.access.keysSrc, { cache: 'no-cache' }), code); } catch { return null; }
+  try {
+    const a = await unlock(await fetchJSON(CONFIG.access.keysSrc, { cache: 'no-cache' }), code);
+    return a && a.role !== 'libre' ? a : null;
+  } catch { return null; }
 }
 
 function close() {
@@ -84,8 +87,8 @@ function gate(list) {
     <div class="ed-gate">
       <form class="ed-gate-card" autocomplete="off">
         <h2>✎ Fiches victimes</h2>
-        <p class="muted">Réservé aux formateurs : saisissez le code formateur pour ouvrir les fiches et la doctrine de tri.</p>
-        <input type="password" class="ed-code" placeholder="Code formateur" />
+        <p class="muted">Réservé aux formateurs : saisissez votre code pour ouvrir les fiches et la doctrine de tri.</p>
+        <input type="password" class="ed-code" placeholder="Votre code" />
         <p class="ed-err" hidden>Code incorrect.</p>
         <div class="ed-gate-actions"><button type="button" class="muted-btn ed-close">Annuler</button><button type="submit" class="ed-primary">Ouvrir</button></div>
       </form>
@@ -107,6 +110,7 @@ function gate(list) {
 async function start(list, access) {
   root.innerHTML = '<div class="ed-loading">Ouverture des fiches…</div>';
   const key = access.key;
+  const owner = access.role === 'proprietaire';   // publier et gérer les codes ; un formateur essaie chez lui
   let sc = list[0];
 
   // fiches vierges pour l'aperçu (images publiques)
@@ -246,7 +250,7 @@ async function start(list, access) {
         <span class="ed-top-actions">
           <button type="button" class="muted-btn ed-drop" hidden>Abandonner le brouillon</button>
           <button type="button" class="muted-btn ed-doctrine" title="Règles de tri communes à toutes les fiches">⚖ Doctrine de tri</button>
-          <button type="button" class="muted-btn ed-code-change" title="Changer le code qui ouvre les fiches et la doctrine">🔑 Changer le code</button>
+          <button type="button" class="muted-btn ed-code-change" title="Votre code et celui des formateurs">🔑 Codes d'accès</button>
           <button type="button" class="ed-primary ed-publish">⬆ Publier…</button>
           <button type="button" class="muted-btn ed-close" title="Fermer (Échap)">✕</button>
         </span>
@@ -647,7 +651,7 @@ async function start(list, access) {
       }
     }
     for (const n of counts.values()) n.detail = [...n.by].map(([k, l]) => `${k} : ${l.slice(0, 12).join(', ')}${l.length > 12 ? `… (${l.length})` : ''}`).join(' · ');
-    openDoctrine({ box: $('.ed-dialog'), key, counts, focus,
+    openDoctrine({ box: $('.ed-dialog'), key, counts, focus, canPublish: owner,
       onSetup: async () => setupDialog(await loadGH(key), () => showDoctrine()),
       onClose: async () => { await loadScenario(sc); cur = effective(sel); renderList(); renderForm(); schedulePreview(0); setStatus(); } });
   }
@@ -659,6 +663,11 @@ async function start(list, access) {
     openCodeDialog({ box: $('.ed-dialog'), key, onSetup: async () => setupDialog(await loadGH(key), showCode) });
   }
   $('.ed-code-change').onclick = showCode;
+  if (!owner) {
+    $('.ed-code-change').remove();
+    $('.ed-publish').hidden = true;
+    $('.ed-doctrine').insertAdjacentHTML('beforebegin', '<span class="muted small ed-role">Accès formateur : essais sur ce navigateur</span>');
+  }
 
   // ---------- publier / abandonner ----------
   function confirmBox(title, text, ok, onOk, onCancel) {

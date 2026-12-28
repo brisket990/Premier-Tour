@@ -1174,4 +1174,7 @@ body.mobile .wound-menu { align-content: start; }
 .doc-hist { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
 @media (max-width: 700px) { .doc-s { grid-template-columns: 1fr 1fr; } }
 .doc .linkish { font-size: 13px; }
-.ed-code-form { display: grid; gap: 12px; }
+.ed-publish[hidden], [data-publish][hidden] { display: none; }
+.ed-role { white-space: nowrap; }
+.ed-code-form fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.ed-code-form legend { font-weight: 700; font-size: 13.5px; padding: 0 6px; }

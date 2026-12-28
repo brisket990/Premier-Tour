@@ -14,6 +14,10 @@ const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export const normalize = (code) => code.trim().toUpperCase();
 
+// Trois rôles : « libre » (jouer), « formateur » (voir les fiches, essayer chez soi),
+// « proprietaire » (en plus : publier et gérer les codes). Avant les rôles : un seul code, le propriétaire.
+export const roleOf = (e) => e.role ?? (e.label === 'Accès libre' ? 'libre' : 'proprietaire');
+
 let noble = null;
 async function engine() {
   if (globalThis.crypto?.subtle) return 'webcrypto';
@@ -45,7 +49,7 @@ export async function open(key, blob, aad) {
 
 /**
  * Essaie le code sur chaque entrée de keys.json.
- * Retourne { key, label, index } si le code est bon, sinon null.
+ * Retourne { key, label, role, index } si le code est bon, sinon null.
  */
 export async function unlock(keysDoc, code) {
   if (!code || !code.trim()) return null;
@@ -54,23 +58,30 @@ export async function unlock(keysDoc, code) {
     try {
       const kek = await deriveKey(pass, unb64(e.salt), keysDoc.iterations);
       const key = await open(kek, unb64(e.wrapped), KEY_AAD);
-      return { key, label: e.label, index };
+      return { key, label: e.label, role: roleOf(e), index };
     } catch { /* mauvais code pour cette entrée */ }
   }
   return null;
 }
 
 /**
- * Remplace un code par un autre : la clé des fichiers ne change pas, elle est seulement
- * rechiffrée avec le nouveau code. Les autres entrées (accès libre) sont gardées.
- * Retourne { doc, key }, ou null si `current` n'ouvre aucune entrée.
+ * Change les codes : la clé des fichiers ne bouge pas, elle est seulement rechiffrée.
+ *   mine    : nouveau code du propriétaire (vide = inchangé)
+ *   trainer : code formateur (vide = inchangé, null = supprimé)
+ * Seul le code du propriétaire (`current`) le permet : sinon null. Retourne { doc, key }.
  */
-export async function changeCode(keysDoc, current, next) {
+export async function changeCodes(keysDoc, current, { mine = '', trainer = '' }) {
   const found = await unlock(keysDoc, current);
-  if (!found) return null;
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const wrapped = await seal(await deriveKey(normalize(next), salt, keysDoc.iterations), found.key, KEY_AAD);
-  const entries = keysDoc.entries.map((e, i) => (i === found.index ? { label: 'Formateur', salt: b64(salt), wrapped: b64(wrapped) } : e));
+  if (found?.role !== 'proprietaire') return null;
+  const entry = async (code, role, label) => {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const wrapped = await seal(await deriveKey(normalize(code), salt, keysDoc.iterations), found.key, KEY_AAD);
+    return { role, label, salt: b64(salt), wrapped: b64(wrapped) };
+  };
+  let entries = [...keysDoc.entries];
+  if (mine) entries[found.index] = await entry(mine, 'proprietaire', 'Propriétaire');
+  if (trainer !== '') entries = entries.filter((e) => roleOf(e) !== 'formateur');
+  if (trainer) entries.push(await entry(trainer, 'formateur', 'Formateur'));
   return { doc: { ...keysDoc, entries }, key: found.key };
 }
 
