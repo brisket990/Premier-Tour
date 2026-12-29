@@ -165,34 +165,41 @@
           <div id="care-toast" class="care-toast" aria-live="polite"></div>
           </div>
           <div class="care-col scroll-hint">
-          <div class="care-sec" data-sec="constantes">
+          <!-- « sur-fma » : déjà sur la FMA quand elle est affichée à côté (ordinateur) -->
+          <div class="care-sec sur-fma" data-sec="constantes">
           <div id="vital-section">
             <h3>Constantes</h3>
             <div id="vital-buttons" class="care-buttons vital-buttons"></div>
             <ul id="vital-list" class="care-done vital-list"></ul>
           </div>
           </div>
-          <div class="care-sec" data-sec="gestes">
+          <div class="care-sec sur-fma" data-sec="gestes">
           <h3>Réalisés</h3>
           <ul id="care-done" class="care-done"></ul>
           </div>
+          <!-- ordinateur : secouriste et évacuation dans le bandeau du haut -->
           <div class="care-sec" data-sec="evac">
+          <div class="evac-bloc">
           <h3 class="resc-title">Secouriste</h3>
           <div id="resc-status" class="evac-status"></div>
           <div class="evac-buttons">
             <button id="resc-post" type="button">👤 Poster un secouriste</button>
             <button id="resc-free" type="button" class="muted-btn" hidden>Rappeler le secouriste</button>
           </div>
+          </div>
           <div class="mpap-only">
             <h3>Évolution dans le temps</h3>
             <div id="mpap-evo" class="mpap-evo"></div>
             <div id="mpap-evo-note" class="muted small"></div>
           </div>
+          <div class="evac-bloc sur-fma">
           <h3 id="sinus-title">Identification</h3>
           <div id="sinus-status" class="evac-status"></div>
           <div class="evac-buttons">
             <button id="sinus-btn" type="button" class="sinus-btn" title="Bracelet SINUS, autocollant sur la FMA : obligatoire avant toute évacuation">🏷 Poser le bracelet SINUS</button>
           </div>
+          </div>
+          <div class="evac-bloc">
           <h3>Évacuation</h3>
           <button id="evac-pma" type="button" class="mpap-only pma-btn">🏥 Envoyer au PMA</button>
           <div id="evac-status" class="evac-status"></div>
@@ -203,7 +210,8 @@
             <button id="evac-cancel" type="button" class="muted-btn" hidden>Annuler la demande</button>
           </div>
           </div>
-          <div class="care-sec" data-sec="constantes">
+          </div>
+          <div class="care-sec sur-fma" data-sec="constantes">
           <h3 id="evo-hist-title" hidden>Évolution</h3>
           <ul id="evo-hist" class="evo-hist"></ul>
           </div>

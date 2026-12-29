@@ -26,7 +26,7 @@ export function poseSinus(state, v, by = null) {
   return { ok: true, message: `Bracelet SINUS n° ${v.sinus.num} posé, autocollant collé sur la FMA.` };
 }
 
-export const SINUS_NEEDED = '⚠ Posez d\'abord le bracelet SINUS et la FMA avant d\'évacuer la victime.';
+export const SINUS_NEEDED = '⚠ Posez d\'abord le bracelet SINUS avant d\'évacuer la victime.';
 
 /** Petite étiquette SINUS dessinée sur le plan (repère monde) */
 export function drawSinusTag(ctx, v) {

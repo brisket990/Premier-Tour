@@ -1150,7 +1150,7 @@ body.mobile .wound-menu { align-content: start; }
 .sinus-btn { background: #e3f2fd; color: #0d47a1; border: 1px solid #1565c0; font-weight: 700; }
 .evac-status.s-sinus { color: #90caf9; }
 .evac-status.s-nosinus { color: #ffb74d; }
-.sinus-btn.evac-blink { animation: hs-flash .34s ease-in-out 3; }
+.sinus-btn.evac-blink, .fma-pose.evac-blink { animation: hs-flash .34s ease-in-out 3; }
 .wound-spots .ws.bs-dry .ws-done { background: #546e7a; }
 
 /* doctrine de tri */
@@ -1228,6 +1228,9 @@ body.mobile .wound-menu { align-content: start; }
 .fma-tri { margin: 0; box-shadow: inset 0 0 0 1px #b9b3a6; }
 .fma-tri[data-act="tri:RED"] { background: #f9dcdc; } .fma-tri[data-act="tri:YELLOW"] { background: #fbf0bd; } .fma-tri[data-act="tri:BLACK"] { background: #dedcd8; }
 .fma-tri[data-act="tri:RED"].on { background: #f09a9a; } .fma-tri[data-act="tri:YELLOW"].on { background: #f5d94a; } .fma-tri[data-act="tri:BLACK"].on { background: #a9a6a0; }
+.fma-prise { flex: 1; padding: 0 calc(.6 * var(--u)); text-align: center; white-space: nowrap; color: #0d47a1; background: #e3f2fd; border: 1px dashed #1565c0; border-radius: 3px; font: 700 calc(2.2 * var(--u)) / 1.5 system-ui, sans-serif; }
+.fma-l.attente { position: relative; }
+.fma-l.attente i { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: #1565c0; }
 .fma-l.attente { color: #1565c0; font-style: italic; font-size: .85em; animation: fma-pouls 1s ease-in-out infinite alternate; }
 /* pas encore triée : les cases du haut appellent le clic */
 .fma-page.a-trier .fma-cadre .fma-tri { animation: fma-pouls 1s ease-in-out infinite alternate; }
@@ -1252,8 +1255,40 @@ body.mobile .wound-menu { align-content: start; }
 .fma-tampon.neuf { animation: fma-tampon .32s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: 0s !important; }
 @keyframes fma-tampon { from { opacity: 0; transform: translate(-50%, -50%) rotate(-10deg) scale(2.1); } }
 @media (prefers-reduced-motion: reduce) { .fma-page .neuf, .fma-page .fma-tri, .fma-l.attente { animation: none !important; } }
-@media (max-width: 1240px) { body:not(.mobile) #victim-modal .care-col { width: 205px; } }
-@media (max-width: 940px) { body:not(.mobile) .fma-pane:not([hidden]) { display: none; } }
+@media (max-width: 760px) { body:not(.mobile) .fma-pane:not([hidden]) { display: none; } }
+/* ordinateur, FMA affichée : plus de colonne de droite. Constantes, bracelet et gestes réalisés sont sur la FMA,
+   secouriste et évacuation dans le bandeau du haut (.modal-inner sert de repère) */
+@media (min-width: 761px) {
+  body:not(.mobile) .avec-fma .modal-inner { --tete: 58px; position: relative; }
+  body:not(.mobile) .avec-fma .modal-inner header { flex: none; height: var(--tete); align-items: flex-start; padding-top: 12px; }
+  body:not(.mobile) .avec-fma #modal-title { flex: 0 1 auto; max-width: 27%; padding-top: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  body:not(.mobile) .avec-fma .sur-fma, body:not(.mobile) .avec-fma .care-col + .care-col > :is(.care-hint-desk, .scroll-more) { display: none; }
+  body:not(.mobile) .avec-fma .care-col + .care-col { position: absolute; top: 0; right: 58px; width: auto; max-width: calc(73% - 74px); height: var(--tete); padding: 0; border: 0; overflow: visible; display: flex; align-items: center; }
+  body:not(.mobile) .avec-fma .care-sec[data-sec="evac"] { display: flex; align-items: center; min-width: 0; }
+  body:not(.mobile) .avec-fma .evac-bloc:not(.sur-fma) { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  body:not(.mobile) .avec-fma .evac-bloc ~ .evac-bloc:not(.sur-fma) { flex: 0 1 auto; margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--line); }
+  body:not(.mobile) .avec-fma .evac-bloc h3, body:not(.mobile) .avec-fma #evac-status.s-none { display: none; }
+  body:not(.mobile) .avec-fma .evac-bloc .evac-status { margin: 0; min-width: 60px; max-width: 300px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  body:not(.mobile) .avec-fma .evac-bloc .evac-buttons { display: flex; flex: none; gap: 6px; }
+  body:not(.mobile) .avec-fma .evac-bloc .evac-buttons button { padding: 7px 10px; font-size: 13.5px; white-space: nowrap; }
+  body:not(.mobile) .avec-fma .evac-bloc .evac-buttons button:disabled { display: none; }      /* demande déjà faite, plus de secouriste libre… : le texte à côté le dit */
+  body:not(.mobile) .avec-fma .evac-bloc:has(#resc-post:not(:disabled):not([hidden])) #resc-status { display: none; }      /* un secouriste est libre : le bouton suffit */
+  /* messages (« pansement posé », « posez d'abord le bracelet »…) : toujours visibles au bas de la colonne des gestes */
+  body:not(.mobile) .avec-fma .care-toast { position: sticky; bottom: -12px; z-index: 2; margin: 8px -12px -12px; padding: 10px 12px; background: #1d2330; border-top: 2px solid #64b5f6; }
+  body:not(.mobile) .avec-fma .care-toast.warn { border-top-color: #ff8a80; }
+  body:not(.mobile) .avec-fma .care-toast:empty { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1250px) {
+  body:not(.mobile) .avec-fma .modal-inner { --tete: 92px; }
+  body:not(.mobile) .avec-fma #modal-title { max-width: calc(100% - 60px); }
+  body:not(.mobile) .avec-fma .care-col + .care-col { top: 44px; left: 14px; right: 14px; max-width: none; height: 44px; }
+  body:not(.mobile) .avec-fma .care-col { width: 215px; }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  body:not(.mobile) .avec-fma .evac-bloc .evac-buttons { gap: 4px; }
+  body:not(.mobile) .avec-fma .evac-bloc .evac-buttons button { padding: 6px 7px; font-size: 12px; }
+  body:not(.mobile) .avec-fma .evac-bloc ~ .evac-bloc:not(.sur-fma) { margin-left: 7px; padding-left: 7px; }
+}
 /* téléphone : onglet FMA, à la place de la carte */
 body.mobile .fma-pane:not([hidden]) { display: none; padding: 6px; }
 body.mobile #victim-modal[data-sec="fma"] .fma-pane:not([hidden]) { display: flex; }

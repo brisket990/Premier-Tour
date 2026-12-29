@@ -15,7 +15,8 @@
 
 import { CONFIG } from './config.js';
 import { parseVitals } from './realmode.js';
-import { woundsOf, woundLabel, priorTq } from './wounds.js';
+import { woundsOf, woundLabel, priorTq, bleedOfCare, BLEED_TEXT } from './wounds.js';
+import { MEASURES, durationMs } from './vitals.js';
 import { formatTime } from './hud.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -51,8 +52,8 @@ export function pathologies(v) {
 export function fmaData(v, state) {
   const c = v.clinical ?? {};
   const age = Number(c.age);
-  const last = {};
-  for (const r of v.vitals ?? []) last[r.k] = r.text;
+  const last = {}, releves = {};      // dernier relevé, et tous les relevés (info-bulle)
+  for (const r of v.vitals ?? []) { last[r.k] = r.text; (releves[r.k] ??= []).push(`${formatTime(r.t)} ${r.text}${r.by ? ` (${r.by})` : ''}`); }
   const mes = (k, re) => (last[k] == null ? '' : (re.exec(last[k])?.[1] ?? { fc: 'absent', fr: /apnée/.test(last[k]) ? '0' : '?', spo2: '—', pa: 'impren.' }[k]));
   const { on, autres } = pathologies(v);
   // le tri : première ligne ; après une aggravation connue, le nouveau tri va sur la ligne « évolution »
@@ -66,7 +67,8 @@ export function fmaData(v, state) {
   const soins = (v.careLog ?? []).map((x) => {
     const it = CONFIG.items[x.action];
     const w = x.w != null ? woundsOf(v)[x.w] : null;
-    return `${it?.label ?? x.action}${w ? ` ${woundLabel(w).split(' · ')[1].replace(' (dos)', '')}` : ''} ${formatTime(x.t)}`;
+    const bs = v.status === 'DEAD' ? null : bleedOfCare(x);
+    return `${it?.label ?? x.action}${w ? ` ${woundLabel(w).split(' · ')[1].replace(' (dos)', '')}` : ''} ${formatTime(x.t)}${bs ? `, ${BLEED_TEXT[bs]}` : ''}${x.by ? ` (${x.by})` : ''}`;
   });
   // cases cochées ou décochées à la main (v.fma) : elles priment sur le remplissage automatique
   const main = v.fma ?? {};
@@ -78,7 +80,7 @@ export function fmaData(v, state) {
     tranche: !Number.isFinite(age) ? '' : age < 2 ? 'bebe' : age <= 14 ? 'enfant' : 'adulte',
     gcs: state.real ? '' : (parseVitals(c.neuro).gcs ?? ''),
     pa: mes('pa', /(\d+\/\d+)/), fc: mes('fc', /(\d+)/), fr: mes('fr', /FR (\d+)/), spo2: mes('spo2', /(\d+) %/),
-    main, encours: (v.measuring ?? []).filter((m) => !m.by).map((m) => m.k),
+    main, releves, prise: !['pma', 'walking', 'transport'].includes(v.evac?.state), encours: (v.measuring ?? []).filter((m) => !m.by).map((m) => m.k),
     on: [...on], autres: autres.slice(0, 2).join(', '),
     tri: retri ? avant : now, tri2: retri ? now : null, aggrave: main.aggr ?? seen > 0,
     dcd: now === 'BLACK', dcdT: v.triagedAt,
@@ -114,7 +116,9 @@ function html(d, canPose) {
   const clic = (act, inner, title = '', cls = '') => `<button type="button" class="fma-c ${cls}" data-act="${act}"${title ? ` title="${title}"` : ''}>${inner}</button>`;
   const coche = (k, lbl, key = k, on = d.main?.[k]) => clic(`coche:${k}`, `${lbl} ${box(key, on)}`);
   const pathos = (p) => `<div class="fma-pathos">${PATHOS.map(([k, l]) => coche(k, l, p + k, d.on.includes(k))).join('')}</div>`;
-  const cst = (k, lbl, val, cls = '') => clic(`mes:${k}`, `${lbl} :${d.encours?.includes(k) ? '<span class="fma-l attente">mesure…</span>' : enc(k, val)}`, `Mesurer : ${lbl}`, cls);
+  const cst = (k, lbl, val, cls = '') => clic(`mes:${k}`, `${lbl} :${d.encours?.includes(k) ? `<span class="fma-l attente"><i data-bar="${k}"></i>mesure…</span>`
+    : val === '' && d.prise ? `<span class="fma-prise">⏱ ${durationMs(k) / 1000} s</span>` : enc(k, val)}`,
+    `${MEASURES[k].label} : ${d.releves?.[k] ? `${d.releves[k].join(' ; ')}. Cliquer pour reprendre la mesure` : 'cliquer pour mesurer'}`, cls);
   const garrot = (key) => clic('garrot', `Garrot ${box(key, d.garrot)}`, 'Poser un garrot');
   const tri = (cat, lbl, sub, cur, p) => clic(`tri:${cat}`, `<b>${lbl}</b> ${box(p + cat, cur)}${sub ? ` <small>${sub}</small>` : ''}`, cat === 'BLACK' ? 'Classer UD : tampon DCD' : `Trier ${lbl}`, `fma-tri${cur ? ' on' : ''}`);
   const cases = (sticker) => `<div class="fma-num"><div><u>N° patient PMA</u>${d.pma ? `<em data-f="pma">${d.pma}</em>` : ''}</div><div>N° SINUS <small>(autocollant)</small>${
@@ -179,9 +183,14 @@ export function createFMA(el, { state, onTriage, onSinus, onMeasure, onGarrot })
   /** ready = false : carte encore retournée, la FMA reste vierge */
   function refresh(v, ready = true) {
     el.hidden = !!state.mpap || !v.clinical;
+    el.closest('.modal').classList.toggle('avec-fma', !el.hidden);
     cur = !el.hidden && ready ? v : null;
     if (el.hidden) return;
     const d = ready ? fmaData(v, state) : { on: [], soins: [] };
+    for (const m of v.measuring ?? []) {          // avancement des mesures en cours
+      const bar = m.by ? null : el.querySelector(`[data-bar="${m.k}"]`);
+      if (bar) bar.style.width = `${Math.max(0, Math.min(100, (100 * (state.clock.elapsedMs - m.start)) / (m.end - m.start)))}%`;
+    }
     const k = `${v.id}|${ready}|${JSON.stringify(d)}`;
     if (k === key) return;
     const autre = !key.startsWith(`${v.id}|`);

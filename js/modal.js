@@ -286,12 +286,13 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
       // bracelet SINUS + FMA obligatoires avant l'évacuation : on le dit et on montre le bouton
       toast.textContent = SINUS_NEEDED;
       toast.classList.add('warn');
-      sinusBtn.classList.remove('evac-blink'); void sinusBtn.offsetWidth; sinusBtn.classList.add('evac-blink');
+      for (const b of [sinusBtn, document.querySelector('#fma .fma-pose')]) if (b) { b.classList.remove('evac-blink'); void b.offsetWidth; b.classList.add('evac-blink'); }
+      $('fma').scrollTo?.({ top: 0, behavior: 'smooth' });
       return;
     }
     if (!current.assignedTriage && ['walk', 'stretcher', 'priority', 'pma'].includes(mode) && !state.mpap) {
       // pas encore triée : on le dit, et on montre où trier
-      toast.textContent = '⚠ Victime non triée : cliquez UD, UA, UR ou Impliqué sur la fiche (touches 1 à 4) avant de l\'évacuer.';
+      toast.textContent = '⚠ Victime non triée : cliquez UD, UA, UR ou Impliqué sur la carte ou la FMA (touches 1 à 4) avant de l\'évacuer.';
       toast.classList.add('warn');
       hotspots.classList.remove('flash'); void hotspots.offsetWidth; hotspots.classList.add('flash');
       return;
@@ -327,6 +328,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     rescStatus.textContent = r
       ? `${r.id} (${r.org}) : ${r.mode}`
       : s.total ? `Secouristes libres : ${s.free} / ${s.total}` : `Aucun secouriste sur place${s.next ? ` · ${s.next.org} dans ${Math.ceil(s.next.inMs / 60000)} min` : ''}`;
+    rescStatus.title = rescStatus.textContent;
     rescStatus.className = `evac-status ${r ? 's-pickup' : ''}`;
     rescPost.hidden = !!r;
     rescPost.disabled = !s.free || v.status === 'DEAD' || ['pma', 'transport', 'loading', 'walking'].includes(v.evac?.state);
@@ -337,6 +339,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     if (!evac) return;
     const st = v.evac?.state ?? 'none';
     evacStatus.textContent = evac.statusText(v);
+    evacStatus.title = evacStatus.textContent;
     evacStatus.className = `evac-status s-${st}`;
     const free = st === 'none';
     const untriaged = !v.assignedTriage;
