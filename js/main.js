@@ -498,7 +498,8 @@ async function boot() {
         $('debug-coords').textContent = `x ${(wx / plan.w).toFixed(3)}  y ${(wy / plan.h).toFixed(3)}  (clic = copier)`;
       }
     },
-    onClick: (sx, sy) => {
+    onClick: function clic(sx, sy) {
+      if (modal.isOpen()) { modal.quitter(() => clic(sx, sy)); return; }      // clic à côté de la fiche : elle se ferme, l'ordre part
       if (state.over || (!(PLAYER ? state.mpRunning : state.clock.running) && !MPAP && !HOST)) return;
       const [wx, wy] = camera.screenToWorld(sx, sy);
       if (state.ui.debugZones) {

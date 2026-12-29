@@ -2,7 +2,7 @@
 //  Le sac et les positions, posés sur la carte (ordinateur)
 // ============================================================
 //  Quand la FMA est affichée à côté de la carte, il n'y a plus de colonne de droite : les boutons
-//  de gestes passent dans un sac qui s'ouvre au pied de la carte, les positions d'attente dans un
+//  de gestes passent dans un sac qui s'ouvre sur la moitié droite de la carte, les positions d'attente dans un
 //  tiroir voisin, et les messages à la place du logo. Sur téléphone et en MPAP, tout reste dans le
 //  panneau habituel. Les boutons sont les mêmes : ils sont seulement déplacés.
 

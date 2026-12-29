@@ -644,13 +644,13 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     if (v.assignedTriage === 'BLACK') return false;            // trié UD : pas d'évacuation à réclamer
     return (v.evac?.state ?? 'none') === 'none';
   }
-  function requestClose() {
+  // apres : ordre donné sur le terrain, exécuté une fois la fiche fermée
+  function requestClose(apres) {
     if (!current) return;
-    if (blinkTimer) { stopBlink(); close(); return; }
-    if (!needsEvac(current)) { close(); return; }
+    if (blinkTimer || !needsEvac(current)) { stopBlink(); close(); apres?.(); return; }
     const els = [...document.querySelectorAll('#victim-modal .care-sec[data-sec="evac"], #victim-modal .care-tabs [data-sec="evac"]')];
     els.forEach((el) => { el.classList.remove('evac-blink'); void el.offsetWidth; el.classList.add('evac-blink'); });
-    blinkTimer = setTimeout(() => { stopBlink(); close(); }, 1000);
+    blinkTimer = setTimeout(() => { stopBlink(); close(); apres?.(); }, 1000);
   }
   function stopBlink() {
     clearTimeout(blinkTimer); blinkTimer = null;
@@ -672,7 +672,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
   }
 
   hsButtons.forEach((b) => b.addEventListener('click', () => setTriage(b.dataset.triage)));
-  $('modal-close').addEventListener('click', requestClose);
+  $('modal-close').addEventListener('click', () => requestClose());
   modal.addEventListener('click', (e) => { if (e.target === modal) requestClose(); });
   addEventListener('keydown', (e) => {
     if (!current) return;
@@ -689,5 +689,5 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     if (k) setTriage(k);
   });
 
-  return { open, close, tick, updateImage, isOpen: () => current != null, current: () => current, toast: (res, key) => { showToast(res, key); refresh(); } };
+  return { open, close, quitter: requestClose, tick, updateImage, isOpen: () => current != null, current: () => current, toast: (res, key) => { showToast(res, key); refresh(); } };
 }
