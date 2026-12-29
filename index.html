@@ -128,6 +128,13 @@
               <div id="wound-menu" class="wound-menu" hidden></div>
               <!-- Cases de tri imprimées sur la fiche : zones cliquables -->
               <button type="button" id="card-view-btn" class="card-view-btn" hidden>↻ Voir le dos</button>
+              <!-- Ordinateur : sac et positions posés sur la carte, sous la silhouette (js/sac.js y range les boutons) -->
+              <div id="outils" class="outils" hidden>
+                <button type="button" data-tiroir="sac" title="Ouvrir le sac : gestes" aria-expanded="false"></button>
+                <button type="button" data-tiroir="pos" title="Position d'attente" aria-expanded="false"></button>
+              </div>
+              <div id="tiroir-sac" class="tiroir sac" hidden></div>
+              <div id="tiroir-pos" class="tiroir pos" hidden></div>
               <!-- Évolution complète par-dessus la fiche (la fiche imprimée n'est plus à jour) -->
               <div id="evo-sheet" class="evo-sheet" hidden>
                 <div class="es-head"><span>⚠ Fiche plus à jour — état actuel</span><button type="button" id="es-hide" title="Voir la fiche imprimée d'origine">👁 Fiche d'origine</button></div>

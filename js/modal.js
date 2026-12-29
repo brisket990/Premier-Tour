@@ -13,6 +13,7 @@ import { SINUS_NEEDED } from './sinus.js';
 import { isLocal, woundsOf, woundLabel, targetsFor, incompatible, treatedWith, bleedOfCare, BLEED_TEXT, woundBleed, WOUND_BLEED_TEXT, priorTq, garrotRefuse } from './wounds.js';
 import { MEASURES, durationMs } from './vitals.js';
 import { createFMA } from './fma.js';
+import { createSac, DESSIN } from './sac.js';
 
 const JUDGE_LABEL = { exact: 'Tri juste', accepted: 'Tri défendable', over: 'Sur-tri', under: 'Sous-tri' };
 
@@ -51,8 +52,9 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     const b = document.createElement('button');
     b.dataset.care = key;
     b.innerHTML = POS_ICON[key]
-      ? `<svg class="pos-ico" viewBox="0 0 44 21" aria-hidden="true">${POS_ICON[key]}</svg><span class="pos-label">${item.label}</span><span class="qty"></span>`
-      : `<span>${item.label}</span><span class="qty"></span>`;
+      ? `<svg class="pos-ico" viewBox="0 0 44 21" aria-hidden="true">${POS_ICON[key]}</svg><span class="pos-label">${item.label}</span><span class="court">${item.court ?? item.short}</span><span class="qty"></span>`
+      : `<span class="dessin">${DESSIN[key] ?? ''}</span><span class="long">${item.label}</span><span class="court">${item.short}</span><span class="qty"></span>`;
+    b.title = item.label;
     if (item.group === 'position') b.classList.add('pos-btn');
     b.addEventListener('click', () => {
       if (!current) return;
@@ -151,7 +153,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
       return `<button type="button" data-wcare="${k}" ${dis ? 'disabled' : ''}><span>${ITEM_ICON[k] ?? ''} ${it.label}</span><span class="qty">${again ? 'déjà posé' : n > 0 ? `×${n}` : 'épuisé'}</span></button>`;
     }).join('');
     wMenu.innerHTML = `<div class="wm-head"><b>${woundLabel(m)}</b><button type="button" class="wm-x" title="Fermer">✕</button></div>`
-      + (rows || '<p class="muted small">Pas de geste local sur cette lésion : couverture, oxygène, position d\'attente (panneau de droite).</p>');
+      + (rows || '<p class="muted small">Pas de geste local sur cette lésion : couverture, oxygène (dans le sac), position d\'attente.</p>');
     wMenu.dataset.w = i;
     // à côté de la blessure, du côté où il y a de la place
     const x = parseFloat(btn.style.left), y = parseFloat(btn.style.top);
@@ -269,6 +271,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     refresh();
   };
   sinusBtn.addEventListener('click', poseBracelet);
+  const sac = createSac({ modal, fma: $('fma'), careBox, posBox, toast });
   const fma = createFMA($('fma'), { state, onTriage: (cat) => setTriage(cat), onSinus: onSinus ? poseBracelet : null, onMeasure: mesurer,
     onGarrot: () => {
       document.querySelector('.care-tabs [data-sec="fma"][aria-selected="true"]')?.click();     // téléphone : retour à la carte pour choisir la plaie
@@ -425,6 +428,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     const news = !popup.hidden || (popupDelay != null && hasNews(v));   // réévaluation à lire d'abord
     modal.classList.toggle('fma-ombre', lecture || news);
     fma.refresh(v, flip.dataset.side !== 'back' && !lecture && !news);
+    sac.refresh(v, POS_ICON);
     refreshEvac(v);
     refreshVitals(v);
     renderSpots(v);
@@ -616,6 +620,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     popup.hidden = true;
     pick = null; closeWoundMenu();
     stopLecture();
+    sac.fermer();
     fma.close();
     img.removeAttribute('src');
     current = null;
@@ -664,6 +669,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
   addEventListener('keydown', (e) => {
     if (!current) return;
     if (e.key === 'Escape') {
+      if (sac.ouvert() && !pick && wMenu.hidden && popup.hidden) { sac.fermer(); return; }
       if (pick || !wMenu.hidden) { endPick(); closeWoundMenu(); toast.textContent = ''; refresh(); return; }
       if (!popup.hidden) ackEvolution(); else requestClose();
       return;
