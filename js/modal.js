@@ -174,11 +174,14 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
   vitalBox.innerHTML = Object.entries(MEASURES).map(([k, m]) => `<button type="button" data-measure="${k}" title="${m.label} (${durationMs(k) / 1000} s)"><span>${m.icon} ${m.short}</span><span class="qty">${durationMs(k) / 1000} s</span><i class="vm-bar"></i></button>`).join('');
   vitalBox.addEventListener('click', (e) => {
     const b = e.target.closest('[data-measure]');
-    if (!b || !current || !onMeasure) return;
-    const res = onMeasure(current.id, b.dataset.measure);
+    if (b) mesurer(b.dataset.measure);
+  });
+  function mesurer(k) {
+    if (!current || !onMeasure || vitalBox.querySelector(`[data-measure="${k}"]`)?.disabled) return;
+    const res = onMeasure(current.id, k);
     if (res?.message) { toast.textContent = res.message; toast.classList.toggle('warn', res.ok === false); }
     refresh();
-  });
+  }
   function refreshVitals(v) {
     vitalSec.hidden = !!state.mpap || !onMeasure;
     if (vitalSec.hidden) return;
@@ -265,7 +268,11 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     refresh();
   };
   sinusBtn.addEventListener('click', poseBracelet);
-  const fma = createFMA($('fma'), { state, onTriage: (cat) => setTriage(cat), onSinus: onSinus ? poseBracelet : null });
+  const fma = createFMA($('fma'), { state, onTriage: (cat) => setTriage(cat), onSinus: onSinus ? poseBracelet : null, onMeasure: mesurer,
+    onGarrot: () => {
+      document.querySelector('.care-tabs [data-sec="fma"][aria-selected="true"]')?.click();     // téléphone : retour à la carte pour choisir la plaie
+      careLocal('tourniquet');
+    } });
   function refreshSinus(v) {
     if (!onSinus) { $('sinus-title').hidden = sinusStatus.hidden = sinusBtn.hidden = true; return; }
     const s = v.sinus;

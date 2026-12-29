@@ -5,11 +5,13 @@
 //  transport, fiche navette). Elle se remplit toute seule :
 //   - dès l'examen : ce que montre la carte (sexe, âge, GCS, lésions) ;
 //   - PA, FC, FR, SpO2 : seulement si on les a MESURÉES (dernier relevé) ;
-//   - UR / UA : case cochée par le tri (cliquer la case trie aussi) ;
+//   - UR / UA : case cochée par le tri ;
 //     impliqué : aucune des deux ; UD : grand tampon DCD, victime encore en vie ou non —
 //     on mesure ainsi la gravité de ce tri ;
 //   - autocollant SINUS : quand le bracelet est posé (cliquer la case le pose) ;
 //   - VVP, intubé, état civil, destination : hors du jeu, laissés vides.
+//  Tout se clique : UR, UA et DCD trient (coins de couleur compris), une constante lance
+//  sa mesure, « Garrot » pose un garrot, les autres cases se cochent et se décochent à la main.
 
 import { CONFIG } from './config.js';
 import { parseVitals } from './realmode.js';
@@ -66,6 +68,9 @@ export function fmaData(v, state) {
     const w = x.w != null ? woundsOf(v)[x.w] : null;
     return `${it?.label ?? x.action}${w ? ` ${woundLabel(w).split(' · ')[1].replace(' (dos)', '')}` : ''} ${formatTime(x.t)}`;
   });
+  // cases cochées ou décochées à la main (v.fma) : elles priment sur le remplissage automatique
+  const main = v.fma ?? {};
+  for (const [k] of PATHOS) if (main[k] != null) (main[k] ? on.add(k) : on.delete(k));
   const pma = v.evac?.state === 'pma'
     ? 1 + state.victims.filter((x) => x !== v && x.evac?.state === 'pma' && x.evac.arrivedAt < v.evac.arrivedAt).length : null;
   return {
@@ -73,11 +78,12 @@ export function fmaData(v, state) {
     tranche: !Number.isFinite(age) ? '' : age < 2 ? 'bebe' : age <= 14 ? 'enfant' : 'adulte',
     gcs: state.real ? '' : (parseVitals(c.neuro).gcs ?? ''),
     pa: mes('pa', /(\d+\/\d+)/), fc: mes('fc', /(\d+)/), fr: mes('fr', /FR (\d+)/), spo2: mes('spo2', /(\d+) %/),
+    main, encours: (v.measuring ?? []).filter((m) => !m.by).map((m) => m.k),
     on: [...on], autres: autres.slice(0, 2).join(', '),
-    tri: retri ? avant : now, tri2: retri ? now : null, aggrave: seen > 0,
+    tri: retri ? avant : now, tri2: retri ? now : null, aggrave: main.aggr ?? seen > 0,
     dcd: now === 'BLACK', dcdT: v.triagedAt,
     garrot, lesion: c.lesion ?? '', soins,
-    allonge: ['pls', 'posLegs', 'posFlexed', 'posFlat'].includes(v.position) || ['queued', 'pickup', 'loading', 'transport'].includes(v.evac?.state),
+    allonge: main.all ?? (['pls', 'posLegs', 'posFlexed', 'posFlat'].includes(v.position) || ['queued', 'pickup', 'loading', 'transport'].includes(v.evac?.state)),
     sinus: v.sinus?.num ?? '', pma,
   };
 }
@@ -104,13 +110,18 @@ function autocollant(num) {
 function html(d, canPose) {
   const box = (key, on, attr = '') => `<i class="fma-box${on ? ' on' : ''}" ${on ? `data-f="${key}"` : ''}${attr}></i>`;
   const enc = (key, val, cls = '') => `<span class="fma-l ${cls}">${val !== '' && val != null ? `<em data-f="${key}:${esc(val)}">${esc(val)}</em>` : ''}</span>`;
-  const pathos = (p) => `<div class="fma-pathos">${PATHOS.map(([k, l]) => `<span class="p-${k}">${l} ${box(p + k, d.on.includes(k))}</span>`).join('')}</div>`;
-  const tri = (cat, lbl, sub, cur, p) => `<button type="button" class="fma-tri${cur ? ' on' : ''}" data-tri="${cat}" title="Trier ${lbl}"><b>${lbl}</b> ${box(p + cat, cur)} <small>${sub}</small></button>`;
+  // case cliquable : libellé + case, d'un seul tenant
+  const clic = (act, inner, title = '', cls = '') => `<button type="button" class="fma-c ${cls}" data-act="${act}"${title ? ` title="${title}"` : ''}>${inner}</button>`;
+  const coche = (k, lbl, key = k, on = d.main?.[k]) => clic(`coche:${k}`, `${lbl} ${box(key, on)}`);
+  const pathos = (p) => `<div class="fma-pathos">${PATHOS.map(([k, l]) => coche(k, l, p + k, d.on.includes(k))).join('')}</div>`;
+  const cst = (k, lbl, val, cls = '') => clic(`mes:${k}`, `${lbl} :${d.encours?.includes(k) ? '<span class="fma-l attente">mesure…</span>' : enc(k, val)}`, `Mesurer : ${lbl}`, cls);
+  const garrot = (key) => clic('garrot', `Garrot ${box(key, d.garrot)}`, 'Poser un garrot');
+  const tri = (cat, lbl, sub, cur, p) => clic(`tri:${cat}`, `<b>${lbl}</b> ${box(p + cat, cur)}${sub ? ` <small>${sub}</small>` : ''}`, cat === 'BLACK' ? 'Classer UD : tampon DCD' : `Trier ${lbl}`, `fma-tri${cur ? ' on' : ''}`);
   const cases = (sticker) => `<div class="fma-num"><div><u>N° patient PMA</u>${d.pma ? `<em data-f="pma">${d.pma}</em>` : ''}</div><div>N° SINUS <small>(autocollant)</small>${
     d.sinus ? autocollant(d.sinus) : sticker && canPose ? '<button type="button" class="fma-pose">🏷 Poser le bracelet</button>' : ''}</div></div>`;
   const ua = d.tri === 'RED', ur = d.tri === 'YELLOW';
-  return `<div class="fma-page">
-    <span class="fma-coin g${d.tri === 'YELLOW' || d.tri2 === 'YELLOW' ? ' on' : ''}">UR</span><span class="fma-coin r${d.tri === 'RED' || d.tri2 === 'RED' ? ' on' : ''}">UA</span>
+  return `<div class="fma-page${d.tri === null ? ' a-trier' : ''}">
+    <button type="button" class="fma-coin g${now(d) === 'YELLOW' ? ' on' : ''}" data-act="tri:YELLOW" title="Trier UR">UR</button><button type="button" class="fma-coin r${now(d) === 'RED' ? ' on' : ''}" data-act="tri:RED" title="Trier UA">UA</button>
     <h4 class="fma-titre">Fiche médicale de l'avant</h4>
     <h5>État civil</h5>
     <div class="fma-r">Nom :${enc('', '')}Prénom :${enc('', '')}</div>
@@ -119,46 +130,56 @@ function html(d, canPose) {
     <div class="fma-r fma-r-num"><div class="fma-adr"><div class="fma-r">Nationalité :${enc('', '')}</div><div class="fma-r">Adresse :${enc('', '')}</div></div>${cases(true)}</div>
     <hr>
     <h5>Pathologie / Traitement</h5>
-    <div class="fma-r fma-cst"><span>GCS :${enc('gcs', d.gcs)}</span><span class="pa">PA :${enc('pa', d.pa)}</span><span>FC :${enc('fc', d.fc)}</span><span>FR :${enc('fr', d.fr)}</span><span>SpO2 :${enc('spo2', d.spo2)}</span></div>
+    <div class="fma-r fma-cst"><span>GCS :${enc('gcs', d.gcs)}</span>${cst('pa', 'PA', d.pa, 'pa')}${cst('fc', 'FC', d.fc)}${cst('fr', 'FR', d.fr)}${cst('spo2', 'SpO2', d.spo2)}</div>
     <div class="fma-cadre">
       <div class="fma-r"><u><b>Pathologies dominantes :</b></u><span class="fma-sp"></span>${tri('YELLOW', 'UR', '(U2-U3)', ur, 't')}${tri('RED', 'UA', '(EU-U1)', ua, 't')}</div>
       ${pathos('p-')}
       ${d.on.includes('autre') ? `<div class="fma-r">Préciser :${enc('autres', d.autres)}</div>` : ''}
-      <div class="fma-r"><u><b>Diagnostic et traitement :</b></u><span class="fma-sp"></span><span>VVP ${box('', false)}</span><span>Intubé ${box('', false)}</span><span>Garrot ${box('garrot', d.garrot)}</span></div>
+      <div class="fma-r"><u><b>Diagnostic et traitement :</b></u><span class="fma-sp"></span><span>VVP ${box('', false)}</span><span>Intubé ${box('', false)}</span>${garrot('garrot')}</div>
       <div class="fma-libre">${d.lesion ? `<em data-f="lesion">${esc(d.lesion)}</em>` : ''}${d.soins.map((s, i) => `<em data-f="s${i}">– ${esc(s)}</em>`).join('')}</div>
     </div>
-    <div class="fma-r"><u><b>Évolution :</b></u><span>Amélioration ${box('', false)}</span><span>Stabilisation ${box('', false)}</span><span>Aggravation ${box('aggr', d.aggrave)}</span></div>
-    <div class="fma-r fma-evo"><span><b>UR</b> ${box('t2YELLOW', d.tri2 === 'YELLOW')} <small>(U2-U3)</small></span><span><b>UA</b> ${box('t2RED', d.tri2 === 'RED')} <small>(EU-U1)</small></span><span><b>DCD</b> ${box('dcd', d.dcd)}</span></div>
+    <div class="fma-r"><u><b>Évolution :</b></u>${coche('amel', 'Amélioration')}${coche('stab', 'Stabilisation')}${coche('aggr', 'Aggravation', 'aggr', d.aggrave)}</div>
+    <div class="fma-r fma-evo">${tri('YELLOW', 'UR', '(U2-U3)', d.tri2 === 'YELLOW', 't2')}${tri('RED', 'UA', '(EU-U1)', d.tri2 === 'RED', 't2')}${tri('BLACK', 'DCD', '', d.dcd, 't2')}</div>
     <hr>
     <h5>Transport / Destination</h5>
-    <div class="fma-r"><span>Non médicalisé ${box('', false)}</span><span>Médicalisé ${box('', false)}</span><span>Collectif ${box('', false)}</span><span>À transporter allongé ${box('all', d.allonge)}</span></div>
+    <div class="fma-r">${coche('nonmed', 'Non médicalisé')}${coche('med', 'Médicalisé')}${coche('coll', 'Collectif')}${coche('all', 'À transporter allongé', 'all', d.allonge)}</div>
     ${d.dcd ? `<div class="fma-tampon" data-f="tampon" role="img" aria-label="Décédé">DCD<small>Décédé · T+${formatTime(d.dcdT ?? 0)}</small></div>` : ''}
   </div>
   <div class="fma-page fma-navette">
     <div class="fma-r"><h5>Fiche navette</h5><span>(PRV / PMA / Triage) <b class="fl">→</b> Régulation SAMU <b class="fl">→</b> Évacuation</span></div>
-    <div class="fma-r fma-r-num"><div class="fma-adr"><div class="fma-r"><span><b>UR</b> ${box('nY', now(d) === 'YELLOW')} <small>(U2-U3)</small></span><span><b>UA</b> ${box('nR', now(d) === 'RED')} <small>(EU-U1)</small></span></div>
+    <div class="fma-r fma-r-num"><div class="fma-adr"><div class="fma-r">${tri('YELLOW', 'UR', '(U2-U3)', now(d) === 'YELLOW', 'n')}${tri('RED', 'UA', '(EU-U1)', now(d) === 'RED', 'n')}</div>
       <div class="fma-r"><span>F ${box('nf', d.sexe && d.f)}</span><span>M ${box('nm', d.sexe && !d.f)}</span><span>Âge :</span>${enc('nage', d.age)}</div></div>${cases(false)}</div>
-    <div class="fma-cadre"><div class="fma-r"><u><b class="rouge">Synthèse pour régulation :</b></u><span class="fma-sp"></span><span>VVP ${box('', false)}</span><span>Intubé ${box('', false)}</span><span>Garrot ${box('ng', d.garrot)}</span></div>
+    <div class="fma-cadre"><div class="fma-r"><u><b class="rouge">Synthèse pour régulation :</b></u><span class="fma-sp"></span><span>VVP ${box('', false)}</span><span>Intubé ${box('', false)}</span>${garrot('ng')}</div>
       ${pathos('n-')}
       <div class="fma-libre petit">${d.lesion ? `<em data-f="nl">${esc(d.lesion)}</em>` : ''}</div>
-      <div class="fma-r"><span class="fma-sp"></span><span>À transporter allongé ${box('nall', d.allonge)}</span></div></div>
+      <div class="fma-r"><span class="fma-sp"></span>${coche('all', 'À transporter allongé', 'nall', d.allonge)}</div></div>
   </div>`;
 }
 const now = (d) => d.tri2 ?? d.tri;
 
 /** Pilote le volet FMA de la fenêtre victime */
-export function createFMA(el, { state, onTriage, onSinus }) {
-  let key = '';
+export function createFMA(el, { state, onTriage, onSinus, onMeasure, onGarrot }) {
+  let key = '', cur = null;      // cur : victime affichée, carte retournée
   const lus = new Map();          // victime → ce qui était déjà écrit : seul le nouveau s'écrit sous nos yeux
   el.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-tri]');
-    if (t) onTriage(t.dataset.tri);
-    else if (e.target.closest('.fma-pose')) onSinus();
+    if (!cur) return;
+    if (e.target.closest('.fma-pose')) return onSinus();
+    const [act, x] = e.target.closest('[data-act]')?.dataset.act.split(':') ?? [];
+    if (act === 'tri') onTriage(x);
+    else if (act === 'mes') onMeasure?.(x);
+    else if (act === 'garrot') onGarrot?.();
+    else if (act === 'coche') {
+      const d = fmaData(cur, state);
+      const on = x === 'all' ? d.allonge : x === 'aggr' ? d.aggrave : d.on.includes(x) || !!d.main[x];
+      cur.fma = { ...cur.fma, [x]: !on };
+      refresh(cur);
+    }
   });
 
   /** ready = false : carte encore retournée, la FMA reste vierge */
   function refresh(v, ready = true) {
     el.hidden = !!state.mpap || !v.clinical;
+    cur = !el.hidden && ready ? v : null;
     if (el.hidden) return;
     const d = ready ? fmaData(v, state) : { on: [], soins: [] };
     const k = `${v.id}|${ready}|${JSON.stringify(d)}`;
@@ -176,5 +197,5 @@ export function createFMA(el, { state, onTriage, onSinus }) {
     }
     lus.set(v.id, new Set([...el.querySelectorAll('[data-f]')].map((f) => f.dataset.f)));
   }
-  return { refresh, close: () => { key = ''; } };
+  return { refresh, close: () => { key = ''; cur = null; } };
 }
