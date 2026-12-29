@@ -3,7 +3,7 @@
 // ============================================================
 //  Redessinée d'après la fiche de terrain (état civil, pathologie / traitement,
 //  transport, fiche navette). Elle se remplit toute seule :
-//   - dès l'examen : ce que montre la carte (sexe, âge, GCS, lésions) ;
+//   - dès l'examen : ce que montre la carte (sexe, âge, lésions) ;
 //   - PA, FC, FR, SpO2 : seulement si on les a MESURÉES (dernier relevé) ;
 //   - UR / UA : case cochée par le tri ;
 //     impliqué : aucune des deux ; UD : grand tampon DCD, victime encore en vie ou non —
@@ -14,7 +14,6 @@
 //  sa mesure, « Garrot » pose un garrot, les autres cases se cochent et se décochent à la main.
 
 import { CONFIG } from './config.js';
-import { parseVitals } from './realmode.js';
 import { woundsOf, woundLabel, priorTq, bleedOfCare, BLEED_TEXT } from './wounds.js';
 import { MEASURES, durationMs } from './vitals.js';
 import { formatTime } from './hud.js';
@@ -78,7 +77,7 @@ export function fmaData(v, state) {
   return {
     f: /femme|fille/i.test(c.sex ?? ''), sexe: !!c.sex, age: Number.isFinite(age) ? `${c.age} an${age > 1 ? 's' : ''}` : (c.age ?? ''),
     tranche: !Number.isFinite(age) ? '' : age < 2 ? 'bebe' : age <= 14 ? 'enfant' : 'adulte',
-    gcs: state.real ? '' : (parseVitals(c.neuro).gcs ?? ''),
+    gcs: mes('gcs', /GCS (\d+)/),
     pa: mes('pa', /(\d+\/\d+)/), fc: mes('fc', /(\d+)/), fr: mes('fr', /FR (\d+)/), spo2: mes('spo2', /(\d+) %/),
     main, releves, prise: !['pma', 'walking', 'transport'].includes(v.evac?.state), encours: (v.measuring ?? []).filter((m) => !m.by).map((m) => m.k),
     on: [...on], autres: autres.slice(0, 2).join(', '),
@@ -134,7 +133,7 @@ function html(d, canPose) {
     <div class="fma-r fma-r-num"><div class="fma-adr"><div class="fma-r">Nationalité :${enc('', '')}</div><div class="fma-r">Adresse :${enc('', '')}</div></div>${cases(true)}</div>
     <hr>
     <h5>Pathologie / Traitement</h5>
-    <div class="fma-r fma-cst"><span>GCS :${enc('gcs', d.gcs)}</span>${cst('pa', 'PA', d.pa, 'pa')}${cst('fc', 'FC', d.fc)}${cst('fr', 'FR', d.fr)}${cst('spo2', 'SpO2', d.spo2)}</div>
+    <div class="fma-r fma-cst">${cst('gcs', 'GCS', d.gcs)}${cst('pa', 'PA', d.pa, 'pa')}${cst('fc', 'FC', d.fc)}${cst('fr', 'FR', d.fr)}${cst('spo2', 'SpO2', d.spo2)}</div>
     <div class="fma-cadre">
       <div class="fma-r"><u><b>Pathologies dominantes :</b></u><span class="fma-sp"></span>${tri('YELLOW', 'UR', '(U2-U3)', ur, 't')}${tri('RED', 'UA', '(EU-U1)', ua, 't')}</div>
       ${pathos('p-')}

@@ -923,7 +923,7 @@ body.editor-open { overflow: hidden; }
 .wound-spots .ws-done { position: absolute; left: 60%; top: -60%; padding: 0 4px; border-radius: 6px; background: #1b5e20; color: #fff;
   font: 700 11px/16px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 @keyframes ws-pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 179, 0, .35); } }
-.wound-menu { position: absolute; z-index: 4; width: min(46%, 290px); background: #16181e; border: 1px solid var(--line); border-top: 3px solid var(--red);
+.wound-menu { position: absolute; z-index: 4; width: min(60%, 320px); background: #16181e; border: 1px solid var(--line); border-top: 3px solid var(--red);
   border-radius: 10px; padding: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.6); display: grid; gap: 5px; }
 .wound-menu[hidden] { display: none; }
 .wound-menu .wm-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; font-size: 13px; margin-bottom: 2px; }
@@ -1227,7 +1227,7 @@ body.mobile .wound-menu { align-content: start; }
   box-shadow: 0 1px 3px rgba(0,0,0,.4); text-align: left; line-height: 1.2; font-family: Arial, sans-serif; white-space: nowrap; }
 .fma-qr { flex: none; width: calc(7.6 * var(--u)); height: calc(7.6 * var(--u)); fill: #111; fill-rule: evenodd; }
 .fma-pose { width: 100%; margin-top: calc(.8 * var(--u)); padding: calc(1 * var(--u)) 2px; background: #e3f2fd; color: #0d47a1; border: 1.5px dashed #1565c0; font: 700 calc(2.6 * var(--u)) system-ui, sans-serif; }
-.fma-cst { gap: calc(1 * var(--u)); }
+.fma-cst { gap: calc(1.5 * var(--u)); }
 .fma-cst > * { flex: 1; display: flex; align-items: baseline; gap: calc(.4 * var(--u)); }
 .fma-cst > .pa { flex: 1.5; }
 .fma-cst em { font-size: calc(2.9 * var(--u)); }
@@ -1310,10 +1310,36 @@ body.mobile .wound-menu { align-content: start; }
   body:not(.mobile) .avec-fma .evac-bloc .evac-buttons button { padding: 6px 7px; font-size: 12px; }
   body:not(.mobile) .avec-fma .evac-bloc ~ .evac-bloc:not(.sur-fma) { margin-left: 7px; padding-left: 7px; }
 }
+/* menu d'une plaie : au-dessus du sac, texte à côté de l'icône */
+.wound-menu { z-index: 7; }
+.wound-menu [data-wcare] { min-width: 0; width: 100%; box-sizing: border-box; gap: 6px; padding: 6px 8px; }
+.wound-menu [data-wcare] > span:first-child { min-width: 0; }
+.wound-menu [data-wcare] .qty { flex: none; align-self: center; font-family: system-ui, sans-serif; }
+/* Grille du score de Glasgow (js/gcs.js) : posée sur la FMA ; plein écran sur téléphone */
+.gcs[hidden] { display: none; }
+.gcs { position: absolute; z-index: 6; left: var(--gcs-x, 50%); bottom: 14px; width: var(--gcs-l, 620px); max-height: calc(100% - 90px); overflow: auto; container-type: inline-size; background: #fffdf8; color: #17181c; border: 2px solid #17181c; border-radius: 10px; box-shadow: 0 18px 50px rgba(0, 0, 0, .55); animation: gcs-vient .22s ease-out; }
+@keyframes gcs-vient { from { transform: translateY(18px); opacity: 0; } }
+.gcs-tete { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #f7dc1c; font: 800 17px system-ui, sans-serif; }
+.gcs-tete .gcs-x { padding: 2px 9px; background: #17181c; color: #fff; border: 0; border-radius: 6px; }
+.gcs-cols { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; padding: 10px; align-items: start; }
+.gcs table { width: 100%; border-collapse: collapse; font: 13px/1.2 system-ui, sans-serif; }
+.gcs th { padding: 5px 4px; background: #17181c; color: #fff; font-size: 12.5px; text-align: center; } .gcs th b { color: #f7dc1c; }
+.gcs td { padding: 5px 6px; border: 1px solid #55585f; } .gcs td:first-child { width: 20px; text-align: center; font-weight: 800; } .gcs td:last-child { width: 22px; padding: 2px; text-align: center; }
+.gcs .fma-box { --u: 4.6px; }
+.gcs tr.on td { background: #cfe3fb; font-weight: 700; }
+.gcs-total { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 10px 8px; font: 600 16px system-ui, sans-serif; }
+.gcs-total strong { min-width: 92px; padding: 2px 12px; border: 2px solid #17181c; border-radius: 8px; color: #1b3a9c; font-size: 26px; text-align: center; } .gcs-total small { font-size: 14px; color: #17181c; }
+.gcs-pied { padding: 7px 12px; border-top: 1px solid #c9c4b8; font: 13px system-ui, sans-serif; text-align: center; } .gcs-re { margin-left: 8px; padding: 4px 10px; background: #e3f2fd; color: #0d47a1; border: 1px solid #1565c0; border-radius: 6px; }
+/* étroit : yeux et voix en haut, motricité dessous sur toute la largeur */
+@container (max-width: 470px) { .gcs-cols { grid-template-columns: 1fr 1.12fr; gap: 6px; padding: 6px; } .gcs-cols table:last-child { grid-column: 1 / -1; } .gcs table { font-size: 12px; } .gcs th { font-size: 11.5px; } .gcs td { padding: 3px 4px; } }
+body.mobile .gcs { left: 6px; right: 6px; width: auto; bottom: 6px; max-height: calc(100% - 12px); z-index: 8; }
+@media (prefers-reduced-motion: reduce) { .gcs { animation: none; } }
 /* Sac et positions sur la carte (js/sac.js) : plus aucune colonne à droite, la carte et la FMA côte à côte au centre */
 .care-buttons .dessin, .care-buttons .court { display: none; }
 .outils[hidden], .tiroir[hidden] { display: none; }
-.outils { position: absolute; z-index: 4; left: 4.6%; width: 33.6%; top: 70.9%; height: 9.1%; padding-top: 1.1%; box-sizing: border-box; display: flex; gap: 4%; background: #fff; }
+.outils { position: absolute; z-index: 4; left: 4.6%; width: 33.6%; top: 71.3%; height: 7.5%; display: flex; gap: 4%; }
+/* cache la liste « GESTES RÉALISÉS » imprimée dessous (accents compris) : elle est sur la FMA */
+.sac-carte .front::after { content: ''; position: absolute; z-index: 1; left: 4.4%; width: 34.6%; top: 69.2%; height: 10.78%; background: #fff; }
 .outils button { flex: 1; min-width: 0; padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: #f4f1ec; color: #1b2a3a; border: 1.5px solid #b9b1a4; border-radius: 9px;
   box-shadow: 0 2px 0 #b9b1a4; font: 700 clamp(9.5px, 1.35vh, 13px) system-ui, sans-serif; cursor: pointer; }
 .outils button:hover:not(:disabled) { background: #fff; border-color: #1565c0; filter: none; }
@@ -1332,7 +1358,9 @@ body.mobile .wound-menu { align-content: start; }
 .tiroir.sac .care-buttons button:nth-child(n+5) { grid-column: span 4; }
 .tiroir .care-buttons button:hover:not(:disabled) { background: #fff; filter: none; outline: 2.5px solid #1565c0; }
 .tiroir .care-buttons button:disabled { opacity: .5; }
-.tiroir .care-buttons .dessin { display: block; height: 24cqh; } .tiroir .dessin svg { height: 100%; display: block; }
+.tiroir .care-buttons .dessin { display: block; height: 27cqh; margin-right: 9.5cqw; } .tiroir .dessin svg { height: 100%; display: block; }
+.wound-menu [data-wcare] > span:first-child { display: flex; align-items: center; }
+.wm-dessin { flex: none; display: inline-block; width: 38px; height: 22px; margin-right: 6px; padding: 1px 2px; vertical-align: middle; background: #fff; border-radius: 4px; box-sizing: border-box; } .wm-dessin svg { display: block; width: 100%; height: 100%; }
 .tiroir .long, .tiroir .pos-label { display: none; }
 .tiroir .care-buttons .court { display: block; font: 700 clamp(7.5px, 2.9cqw, 16px) / 1.15 system-ui, sans-serif; white-space: nowrap; }
 .tiroir .care-buttons .qty { position: absolute; right: 1cqw; top: 2cqh; padding: 0 1.2cqw; border-radius: 9px; background: #1b2a3a; color: #fff; font: 700 clamp(9px, 2.7cqw, 14px) / 1.45 system-ui, sans-serif; }

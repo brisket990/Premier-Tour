@@ -16,8 +16,9 @@ export const MEASURES = {
   fr: { label: 'Fréquence respiratoire', short: 'FR', icon: '≈' },
   spo2: { label: 'Saturation (SpO2)', short: 'SpO2', icon: '◔' },
   pa: { label: 'Tension artérielle', short: 'TA', icon: '◎' },
+  gcs: { label: 'Score de Glasgow', short: 'GCS', icon: '☉' },
 };
-export const durationMs = (k) => (CONFIG.vitals?.sec?.[k] ?? { fc: 15, fr: 20, spo2: 20, pa: 40 }[k]) * 1000;
+export const durationMs = (k) => (CONFIG.vitals?.sec?.[k] ?? { fc: 15, fr: 20, spo2: 20, pa: 40, gcs: 10 }[k]) * 1000;
 
 /** Valeurs actuelles : fiche imprimée, puis chaque évolution survenue */
 export function currentVitals(v) {
@@ -25,12 +26,21 @@ export function currentVitals(v) {
   const out = {};
   const merge = (txt) => {
     const p = parseVitals(txt);
+    if (p.gcs !== undefined && p.E === undefined) out.E = out.V = out.M = undefined;      // nouveau total : l'ancien détail ne vaut plus
     for (const [k, x] of Object.entries(p)) if (k !== 'extras' && x !== undefined) out[k] = x;
   };
   merge(c.vent); merge(c.circ); merge(c.neuro);
   for (const st of (v.evo?.stages ?? []).slice(0, v.evo?.stage ?? 0)) merge(st.params);
-  if (v.status === 'DEAD') Object.assign(out, { fc: 0, fr: 0, spo2: 0, paNone: true, pas: undefined, thready: false });
+  if (v.status === 'DEAD') Object.assign(out, { fc: 0, fr: 0, spo2: 0, paNone: true, pas: undefined, thready: false, gcs: 3, E: 1, V: 1, M: 1 });
   return out;
+}
+
+// Détail le plus courant de chaque total, quand l'évolution ne donne que le total (accordé aux textes du mode réel)
+const DETAIL = { 15: [4, 5, 6], 14: [4, 4, 6], 13: [3, 4, 6], 12: [3, 4, 5], 11: [3, 3, 5], 10: [3, 3, 4], 9: [2, 3, 4], 8: [2, 2, 4], 7: [1, 2, 4], 6: [1, 2, 3], 5: [1, 2, 2], 4: [1, 1, 2], 3: [1, 1, 1] };
+export function detailGCS(x) {
+  const g = Math.min(15, Math.max(3, x.gcs ?? 15));
+  const [E, V, M] = x.E ? [x.E, x.V, x.M] : DETAIL[g];
+  return { gcs: g, E, V, M };
 }
 
 /** Texte du relevé */
@@ -47,6 +57,10 @@ export function readingText(k, x) {
       return x.spo2 ? `SpO2 ${x.spo2} %` : 'SpO2 : pas de signal';
     case 'pa':
       return x.pas && !x.paNone ? `TA ${x.pas}/${x.pad} mmHg` : 'TA : imprenable';
+    case 'gcs': {
+      const d = detailGCS(x);
+      return `GCS ${d.gcs} (E${d.E} V${d.V} M${d.M})`;
+    }
     default:
       return '';
   }
@@ -85,6 +99,7 @@ export function updateMeasures(state, stillThere = () => true) {
       if (!stillThere(m, v)) { logEvent(state, 'measure-lost', { id: v.id, k: m.k, by: m.by }); continue; }
       if (t < m.end) { keep.push(m); continue; }
       const r = { k: m.k, t: m.end, by: m.by, pid: m.pid, text: readingText(m.k, currentVitals(v)) };
+      if (m.k === 'gcs') Object.assign(r, detailGCS(currentVitals(v)));
       (v.vitals ??= []).push(r);
       logEvent(state, 'measure', { id: v.id, k: m.k, by: m.by, text: r.text });
       done.push({ v, r });

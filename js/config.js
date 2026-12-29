@@ -140,7 +140,7 @@ export const CONFIG = {
 
   // --- Prise des constantes (secondes de jeu par mesure) ---
   //  Joueur, pompiers et SMUR de renfort : la mesure n'est pas instantanée.
-  vitals: { sec: { fc: 15, fr: 20, spo2: 20, pa: 40 } },
+  vitals: { sec: { fc: 15, fr: 20, spo2: 20, pa: 40, gcs: 10 } },
 
   // --- Validation du tri ---
   //  Les règles (tri attendu, tris acceptés, sources) sont dans data/doctrine.json

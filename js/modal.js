@@ -12,6 +12,7 @@ import { woundSpots } from './cardgen.js';
 import { SINUS_NEEDED } from './sinus.js';
 import { isLocal, woundsOf, woundLabel, targetsFor, incompatible, treatedWith, bleedOfCare, BLEED_TEXT, woundBleed, WOUND_BLEED_TEXT, priorTq, garrotRefuse } from './wounds.js';
 import { MEASURES, durationMs } from './vitals.js';
+import { createGCS } from './gcs.js';
 import { createFMA } from './fma.js';
 import { createSac, DESSIN } from './sac.js';
 
@@ -150,14 +151,14 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
       const n = state.inventory[k] ?? 0;
       const again = k === 'tourniquet' ? !!garrotRefuse(v, i) : done(v, k).has(i);
       const dis = n <= 0 || again;
-      return `<button type="button" data-wcare="${k}" ${dis ? 'disabled' : ''}><span>${ITEM_ICON[k] ?? ''} ${it.label}</span><span class="qty">${again ? 'déjà posé' : n > 0 ? `×${n}` : 'épuisé'}</span></button>`;
+      return `<button type="button" data-wcare="${k}" ${dis ? 'disabled' : ''}><span><i class="wm-dessin">${DESSIN[k] ?? ''}</i>${it.label}</span><span class="qty">${again ? 'déjà posé' : n > 0 ? `×${n}` : 'épuisé'}</span></button>`;
     }).join('');
     wMenu.innerHTML = `<div class="wm-head"><b>${woundLabel(m)}</b><button type="button" class="wm-x" title="Fermer">✕</button></div>`
       + (rows || '<p class="muted small">Pas de geste local sur cette lésion : couverture, oxygène (dans le sac), position d\'attente.</p>');
     wMenu.dataset.w = i;
     // à côté de la blessure, du côté où il y a de la place
     const x = parseFloat(btn.style.left), y = parseFloat(btn.style.top);
-    wMenu.style.left = `${Math.min(x + 3, 58)}%`;
+    wMenu.style.left = `${Math.min(x + 3, 39)}%`;
     wMenu.style.top = `${Math.max(2, Math.min(y - 4, 62))}%`;
     wMenu.hidden = false;
   }
@@ -179,9 +180,14 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     const b = e.target.closest('[data-measure]');
     if (b) mesurer(b.dataset.measure);
   });
-  function mesurer(k) {
-    if (!current || !onMeasure || vitalBox.querySelector(`[data-measure="${k}"]`)?.disabled) return;
+  const gcs = createGCS($('gcs'), { state, isMine: (m) => isMine(m), onReprise: () => mesurer('gcs', true) });
+  function mesurer(k, reprise = false) {
+    if (!current || !onMeasure) return;
+    // GCS déjà relevé ou en cours : on montre la grille, sans refaire l'examen
+    if (k === 'gcs' && !reprise && [...(current.vitals ?? []), ...(current.measuring ?? []).filter(isMine)].some((x) => x.k === 'gcs')) return gcs.open(current);
+    if (vitalBox.querySelector(`[data-measure="${k}"]`)?.disabled) return;
     const res = onMeasure(current.id, k);
+    if (k === 'gcs' && res?.ok !== false) gcs.open(current);
     if (res?.message) { toast.textContent = res.message; toast.classList.toggle('warn', res.ok === false); }
     refresh();
   }
@@ -429,6 +435,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     modal.classList.toggle('fma-ombre', lecture || news);
     fma.refresh(v, flip.dataset.side !== 'back' && !lecture && !news);
     sac.refresh(v, POS_ICON);
+    gcs.refresh(v);
     refreshEvac(v);
     refreshVitals(v);
     renderSpots(v);
@@ -621,6 +628,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     pick = null; closeWoundMenu();
     stopLecture();
     sac.fermer();
+    gcs.close();
     fma.close();
     img.removeAttribute('src');
     current = null;
@@ -669,6 +677,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
   addEventListener('keydown', (e) => {
     if (!current) return;
     if (e.key === 'Escape') {
+      if (gcs.isOpen() && popup.hidden) { gcs.close(); return; }
       if (sac.ouvert() && !pick && wMenu.hidden && popup.hidden) { sac.fermer(); return; }
       if (pick || !wMenu.hidden) { endPick(); closeWoundMenu(); toast.textContent = ''; refresh(); return; }
       if (!popup.hidden) ackEvolution(); else requestClose();
