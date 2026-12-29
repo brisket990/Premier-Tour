@@ -118,6 +118,7 @@ Le jeu ne s'ouvre pas en double-cliquant sur `index.html` : le navigateur doit l
 - **Allure des personnages** : `allure` dans `js/config.js` multiplie toutes les vitesses de déplacement (1 = vitesses réelles des `scenario.json`, 1.8 par défaut).
 - **Doctrine de tri** (`data/doctrine.json`, `js/doctrine.js`) : une règle par situation clinique (« garrot efficace, sans signe de choc », « fracture ouverte »…) avec le tri attendu, les tris acceptés, l'explication et les textes de référence. Chaque fiche porte le nom de sa règle : modifier une règle change toutes les fiches de cette situation, sur toutes les cartes, ainsi que le bilan et les équipes autonomes.
   - **Quand une recommandation change** : ⚙ Options → Fiches victimes → « ⚖ Doctrine de tri ». Ajouter le nouveau texte dans « Textes de référence », choisir UD / UA / UR / Impliqué pour la règle, cocher les tris acceptés. L'essai est immédiat dans ce navigateur ; « Publier la doctrine » l'envoie en ligne (ou télécharge le fichier). L'historique garde la date et le résumé de chaque changement.
+  - **Score de Glasgow** : le même panneau règle le détail E, V, M de chaque total, pour les aggravations qui ne donnent que le total (« GCS 8 »).
   - Ordre de priorité : fiche d'origine, puis règle de doctrine, puis correction faite sur une fiche précise dans l'éditeur.
 - **Sons** : ambiance de salle, alarme, sirènes, radio et voix de victimes enregistrées (`sons/bruitages/`, `sons/voix/victimes/`, musique `sons/musique/`), avec repli sur la synthèse si un fichier manque.
 

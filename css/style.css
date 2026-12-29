@@ -1171,6 +1171,9 @@ body.mobile .wound-menu { align-content: start; }
 .doc-sources { display: grid; gap: 8px; margin-top: 8px; justify-items: start; }
 .doc-s { display: grid; grid-template-columns: 2fr 1.3fr 110px 1.6fr 52px; gap: 6px; width: 100%; align-items: center; font-size: 12.5px; }
 .doc-s input { min-width: 0; } .doc-s a { color: #7fb2ff; }
+.gcs-reglage { display: grid; gap: 5px; margin-top: 8px; }
+.gcs-r { display: grid; grid-template-columns: 28px 130px 1fr auto; gap: 10px; align-items: center; } .gcs-r b { text-align: right; } .gcs-r select { padding: 5px 8px; }
+@media (max-width: 700px) { .gcs-r { grid-template-columns: 28px 130px 1fr; } .gcs-r .small { grid-column: 2 / -1; } .gcs-r .linkish { grid-row: 1; grid-column: 3; } }
 .doc-hist { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
 @media (max-width: 700px) { .doc-s { grid-template-columns: 1fr 1fr; } }
 .doc .linkish { font-size: 13px; }

@@ -159,12 +159,12 @@ function html(d, canPose) {
   </div>`;
 }
 const now = (d) => d.tri2 ?? d.tri;
-// coin du tri choisi : en couleur ; l'autre, entre UR et UA : plié, comme sur la fiche papier
-const coin = (d, le, autre) => (now(d) === le ? ' on' : now(d) === autre ? ' plie' : '');
+// coin du tri choisi : en couleur ; l'autre : plié, comme sur la fiche papier. Impliqué : les deux sont pliés
+const coin = (d, le, autre) => (now(d) === le ? ' on' : [autre, 'GREEN'].includes(now(d)) ? ' plie' : '');
 
 /** Pilote le volet FMA de la fenêtre victime */
 export function createFMA(el, { state, onTriage, onSinus, onMeasure, onGarrot }) {
-  let key = '', triVu, cur = null;      // cur : victime affichée, carte retournée
+  let key = '', cur = null;      // cur : victime affichée, carte retournée
   const lus = new Map();          // victime → ce qui était déjà écrit : seul le nouveau s'écrit sous nos yeux
   el.addEventListener('click', (e) => {
     if (!cur) return;
@@ -195,13 +195,13 @@ export function createFMA(el, { state, onTriage, onSinus, onMeasure, onGarrot })
     const k = `${v.id}|${ready}|${JSON.stringify(d)}`;
     if (k === key) return;
     const autre = !key.startsWith(`${v.id}|`);
-    const change = !autre && now(d) !== triVu;      // tri choisi sous nos yeux : on voit le coin se plier
-    triVu = now(d);
+    // tri choisi sous nos yeux : on voit se plier les coins qui ne l'étaient pas encore
+    const deplies = key.startsWith(`${v.id}|true|`) ? ['g', 'r'].filter((c) => !el.querySelector(`.fma-coin.${c}.plie`)) : [];
     key = k;
     const top = el.scrollTop;
     el.innerHTML = html(d, ready && !!onSinus && v.status !== 'DEAD');
     el.scrollTop = autre ? 0 : top;
-    if (change) el.querySelector('.fma-coin.plie')?.classList.add('anim');
+    for (const c of deplies) el.querySelector(`.fma-coin.${c}.plie`)?.classList.add('anim');
     if (!ready) return;
     const deja = lus.get(v.id) ?? new Set();
     let i = 0, dernier = null;

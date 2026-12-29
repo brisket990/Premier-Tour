@@ -6,7 +6,8 @@
 //  Les changements restent dans ce navigateur (brouillon) jusqu'à « Publier »,
 //  qui écrit data/doctrine.json dans le dépôt (ou le télécharge).
 
-import { doctrine, setDoctrine, loadPublishedDoctrine, loadDoctrineDraft, saveDoctrineDraft, dropDoctrineDraft, valid } from './doctrine.js';
+import { doctrine, setDoctrine, loadPublishedDoctrine, loadDoctrineDraft, saveDoctrineDraft, dropDoctrineDraft, valid, GCS_BASE, gcsCombos, gcsDetail } from './doctrine.js';
+import { GRILLE } from './gcs.js';
 import { loadGH, putFile } from './github.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,19 +25,23 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 export async function openDoctrine({ box, key, counts, onSetup, onClose, focus = null, canPublish = true }) {
   const pub = (await loadPublishedDoctrine()) ?? doctrine();
   let cur = clone(loadDoctrineDraft() ?? pub);
-  const start = JSON.stringify(cur.regles);
+  const start = JSON.stringify([cur.regles, cur.gcs]);
   let query = '', sent = false;
   const opened = new Set(focus ? [focus] : []);
   const pubRule = (id) => pub.regles.find((r) => r.id === id);
-  const content = (d) => ({ sources: d.sources, regles: d.regles });
+  const content = (d) => ({ sources: d.sources, regles: d.regles, gcs: d.gcs ?? {} });
   const isDraft = () => !same(content(cur), content(pub));
   const changes = () => cur.regles.filter((r) => !same(r, pubRule(r.id)));
 
+  const evm = ([e, v, m]) => `E${e} V${v} M${m}`;
+  const totaux = Object.keys(GCS_BASE).map(Number).sort((a, b) => b - a);
+  const gcsChanges = () => totaux.filter((n) => !same(gcsDetail(n, cur), gcsDetail(n, pub)));
+
   /** Résumé automatique, repris dans l'historique */
-  const summary = () => changes().map((r) => {
+  const summary = () => [...changes().map((r) => {
     const p = pubRule(r.id);
     return p && triText(p) !== triText(r) ? `${r.titre} : ${triText(p)} → ${triText(r)}` : `${r.titre} : texte ou source`;
-  }).join(' ; ') || 'Sources mises à jour';
+  }), ...gcsChanges().map((n) => `GCS ${n} : ${evm(gcsDetail(n, pub))} → ${evm(gcsDetail(n, cur))}`)].join(' ; ') || 'Sources mises à jour';
 
   function save() {
     sent = false;
@@ -49,6 +54,9 @@ export async function openDoctrine({ box, key, counts, onSetup, onClose, focus =
     <h3>⚖ Doctrine de tri <span class="doc-status"></span></h3>
     <p class="muted small">Une règle vaut pour <b>toutes les fiches</b> de cette situation, sur toutes les cartes. Quand une recommandation change, modifiez la règle : le tri attendu, le bilan et les autres équipes suivent.</p>
     ${loadDoctrineDraft()?.base < pub.version ? '<p class="ed-gh-msg bad">Une version plus récente a été publiée depuis votre brouillon : abandonnez-le pour la récupérer, ou publiez pour la remplacer.</p>' : ''}
+    <details class="ed-adv doc-gcs"><summary>Score de Glasgow : détail E, V, M de chaque total</summary>
+      <p class="muted small">Sert quand une aggravation ne donne que le total : c'est ce que coche la grille du GCS, et ce que décrit le mode réel. Une fiche qui donne son propre détail le garde.</p>
+      <div class="gcs-reglage"></div></details>
     <input type="search" class="doc-q" placeholder="Rechercher une situation : garrot, brûlure, œil…" />
     <div class="doc-list"></div>
     <details class="ed-adv doc-src"><summary>Textes de référence (${cur.sources.length})</summary><div class="doc-sources"></div></details>
@@ -63,10 +71,11 @@ export async function openDoctrine({ box, key, counts, onSetup, onClose, focus =
   const $ = (s) => box.querySelector(s);
 
   function status() {
-    const n = changes().length, d = isDraft();
+    const n = changes().length, g = gcsChanges().length, d = isDraft();
+    const quoi = [n || !g ? `${n} règle${n > 1 ? 's' : ''} modifiée${n > 1 ? 's' : ''}` : '', g ? `${g} détail${g > 1 ? 's' : ''} du GCS` : ''].filter(Boolean).join(', ');
     const el = $('.doc-status');
     el.className = `doc-status ed-status ${sent ? 'ok' : d ? 'draft' : 'ok'}`;
-    el.textContent = sent ? '✓ Publiée · en ligne d\'ici 1 à 2 minutes' : d ? `● Brouillon · ${n} règle${n > 1 ? 's' : ''} modifiée${n > 1 ? 's' : ''} · actif ici, non publié` : `✓ Version publiée du ${pub.maj ?? '?'}`;
+    el.textContent = sent ? '✓ Publiée · en ligne d\'ici 1 à 2 minutes' : d ? `● Brouillon · ${quoi} · actif ici, non publié` : `✓ Version publiée du ${pub.maj ?? '?'}`;
     $('[data-publish]').disabled = !d || sent;
     $('[data-drop]').hidden = !d;
   }
@@ -126,6 +135,24 @@ export async function openDoctrine({ box, key, counts, onSetup, onClose, focus =
     save();
   });
   $('.doc-q').oninput = (e) => { query = e.target.value; list(); };
+
+  // ---------- score de Glasgow ----------
+  function glasgow() {
+    const mots = (c) => GRILLE.map(([, , lignes], i) => lignes.find(([n]) => n === c[i])[1].replace(/ \(.*/, '').toLowerCase());
+    box.querySelector('.gcs-reglage').innerHTML = totaux.map((n) => {
+      const c = gcsDetail(n, cur), [y, v, m] = mots(c), mod = !same(c, GCS_BASE[n]), choix = gcsCombos(n);
+      return `<div class="gcs-r"><b>${n}</b><select data-gcs="${n}" aria-label="Détail du GCS ${n}" ${choix.length < 2 ? 'disabled' : ''}>${choix.map((x) => `<option value="${x}" ${same(x, c) ? 'selected' : ''}>${evm(x)}</option>`).join('')}</select>
+        <span class="muted small">Yeux : ${y} · Voix : ${v} · Motricité : ${m}</span>${mod ? `<button type="button" class="linkish" data-gcs-base="${n}">↺ ${evm(GCS_BASE[n])}</button>` : ''}</div>`;
+    }).join('');
+  }
+  function reglerGCS(n, c) {
+    const g = { ...cur.gcs, [n]: c };
+    for (const k in g) if (same(g[k], GCS_BASE[k])) delete g[k];      // seuls les totaux modifiés sont gardés
+    if (Object.keys(g).length) cur.gcs = g; else delete cur.gcs;
+    save(); glasgow();
+  }
+  $('.gcs-reglage').addEventListener('change', (e) => { const n = e.target.dataset.gcs; if (n) { reglerGCS(n, e.target.value.split(',').map(Number)); box.querySelector(`[data-gcs="${n}"]`)?.focus(); } });
+  $('.gcs-reglage').addEventListener('click', (e) => { const n = e.target.dataset.gcsBase; if (n) reglerGCS(n, GCS_BASE[n]); });
 
   // ---------- textes de référence ----------
   function sources() {
@@ -200,10 +227,10 @@ export async function openDoctrine({ box, key, counts, onSetup, onClose, focus =
   $('[data-drop]').onclick = (e) => {
     if (!sure) { sure = true; e.target.textContent = 'Confirmer l\'abandon'; return; }
     sure = false; e.target.textContent = 'Abandonner le brouillon';
-    cur = clone(pub); save(); list(); sources(); $('.doc-pub').hidden = true;
+    cur = clone(pub); save(); list(); sources(); glasgow(); $('.doc-pub').hidden = true;
   };
-  $('[data-x]').onclick = () => { box.hidden = true; box.innerHTML = ''; onClose(JSON.stringify(cur.regles) !== start); };
+  $('[data-x]').onclick = () => { box.hidden = true; box.innerHTML = ''; onClose(JSON.stringify([cur.regles, cur.gcs]) !== start); };
 
-  list(); sources(); status();
+  list(); sources(); glasgow(); status();
   if (focus) box.querySelector(`.doc-rule[data-id="${focus}"]`)?.scrollIntoView({ block: 'center' });
 }

@@ -8,7 +8,7 @@
 import { currentVitals, detailGCS } from './vitals.js';
 import { formatTime } from './hud.js';
 
-const GRILLE = [
+export const GRILLE = [
   ['E', 'Ouverture des yeux', [[4, 'Spontanée'], [3, 'À la demande'], [2, 'À la douleur'], [1, 'Aucune']]],
   ['V', 'Réponse verbale', [[5, 'Orientée'], [4, 'Confuse'], [3, 'Inappropriée'], [2, 'Incompréhensible'], [1, 'Aucune']]],
   ['M', 'Réponse motrice', [[6, 'Obéit à la demande'], [5, 'Localise la douleur'], [4, 'Évitement (retrait)'], [3, 'Flexion stéréotypée (décortication)'], [2, 'Extension stéréotypée (décérébration)'], [1, 'Aucune']]],

@@ -11,6 +11,8 @@
 //  (clinical.real = { vent, circ, neuro } ; stage.paramsReal), via l'éditeur.
 //  Le tri attendu ne change pas. Les vraies constantes restent dans le bilan.
 
+import { GCS_BASE, gcsDetail } from './doctrine.js';
+
 let REAL = false;
 export const setReal = (on) => { REAL = !!on; };
 export const isReal = () => REAL;
@@ -182,6 +184,10 @@ function neuro(v, sex, short, n) {
         const parts = short ? [verb, motor] : [EYES[v.E], verb, motor];
         out.push(cap(parts.join(', ')));
       }
+    } else if (String(gcsDetail(v.gcs)) !== String(GCS_BASE[v.gcs])) {
+      // détail choisi dans la doctrine : le texte dit la même chose que la grille
+      const [E, V, M] = gcsDetail(v.gcs);
+      return neuro({ ...v, E, V, M }, sex, short, n);
     } else {
       const g = v.gcs;
       const t = g >= 15 ? (kid ? `éveillé${e}, interagit` : `conscient${e}, orienté${e}`)

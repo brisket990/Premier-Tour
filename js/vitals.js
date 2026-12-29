@@ -10,6 +10,7 @@
 import { CONFIG } from './config.js';
 import { parseVitals } from './realmode.js';
 import { logEvent } from './state.js';
+import { gcsDetail } from './doctrine.js';
 
 export const MEASURES = {
   fc: { label: 'Pouls', short: 'Pouls', icon: '♥' },
@@ -35,11 +36,10 @@ export function currentVitals(v) {
   return out;
 }
 
-// Détail le plus courant de chaque total, quand l'évolution ne donne que le total (accordé aux textes du mode réel)
-const DETAIL = { 15: [4, 5, 6], 14: [4, 4, 6], 13: [3, 4, 6], 12: [3, 4, 5], 11: [3, 3, 5], 10: [3, 3, 4], 9: [2, 3, 4], 8: [2, 2, 4], 7: [1, 2, 4], 6: [1, 2, 3], 5: [1, 2, 2], 4: [1, 1, 2], 3: [1, 1, 1] };
+// Fiche ou évolution : le détail E, V, M si elle le donne, sinon celui de la doctrine pour ce total
 export function detailGCS(x) {
   const g = Math.min(15, Math.max(3, x.gcs ?? 15));
-  const [E, V, M] = x.E ? [x.E, x.V, x.M] : DETAIL[g];
+  const [E, V, M] = x.E ? [x.E, x.V, x.M] : gcsDetail(g);
   return { gcs: g, E, V, M };
 }
 

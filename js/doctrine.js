@@ -31,6 +31,21 @@ export function valid(d) {
   return Array.isArray(d?.regles) && d.regles.every((r) => r.id && CATS.includes(r.tri) && Array.isArray(r.accepte) && r.accepte.every((c) => CATS.includes(c)));
 }
 
+// ---------- score de Glasgow ----------
+// Les évolutions ne donnent que le total (« GCS 8 ») : voici le détail E, V, M affiché dans la grille.
+// Réglable dans le panneau Doctrine ; seuls les totaux modifiés sont écrits dans doctrine.json (« gcs »).
+export const GCS_BASE = { 15: [4, 5, 6], 14: [4, 4, 6], 13: [3, 4, 6], 12: [3, 4, 5], 11: [3, 3, 5], 10: [3, 3, 4], 9: [2, 3, 4], 8: [2, 2, 4], 7: [1, 2, 4], 6: [1, 2, 3], 5: [1, 2, 2], 4: [1, 1, 2], 3: [1, 1, 1] };
+/** Toutes les combinaisons possibles pour un total */
+export function gcsCombos(n) {
+  const out = [];
+  for (let e = 4; e; e--) for (let v = 5; v; v--) { const m = n - e - v; if (m >= 1 && m <= 6) out.push([e, v, m]); }
+  return out;
+}
+export function gcsDetail(n, d = D) {
+  const x = d.gcs?.[n];
+  return x && gcsCombos(n).some((c) => String(c) === String(x)) ? x : GCS_BASE[n];
+}
+
 export async function loadPublishedDoctrine() {
   try {
     const r = await fetch(URL_DOC, { cache: 'no-cache' });
