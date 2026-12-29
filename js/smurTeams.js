@@ -22,7 +22,7 @@ export function createSmurTeams(state, scenario, plan, { playerTeam, evac } = {}
   const C = { speedMps: 1.3, examineSec: 40, careSec: 30, doCare: true, requestEvac: true, walkEvac: true, ...(scenario.smurTeams ?? {}) };
   const pxPerM = plan.w / (scenario.scale?.planWidthMeters ?? 50);
   const entry = scenario.team?.start ?? [0.5, 0.9];
-  const speed = C.speedMps * pxPerM;
+  const speed = C.speedMps * CONFIG.allure * pxPerM;
   const teams = [];
   let n = 1;           // SMUR 1 = le joueur
   const host = document.getElementById('hud-smur');

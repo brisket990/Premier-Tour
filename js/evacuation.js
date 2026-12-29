@@ -9,6 +9,7 @@
 //    l'ordre des demandes : c'est au joueur de choisir qui passe en premier.
 //  - Arrivée au PMA = prise en charge médicale : l'aggravation s'arrête.
 
+import { CONFIG } from './config.js';
 import { logEvent } from './state.js';
 import { expectedTriage } from './evolution.js';
 import { equipesOn, drawBearers, orgSprite, atHeight } from './equipes.js';
@@ -50,9 +51,9 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     : pma;
   const destOf = (v) => (v.evac?.mode === 'walk' ? cri : pma);
   const speed = {
-    walk: (E.walkSpeedMps ?? 0.8) * pxPerM,
-    stretcher: (E.stretcherSpeedMps ?? 0.9) * pxPerM,
-    empty: (E.emptySpeedMps ?? 1.4) * pxPerM,
+    walk: (E.walkSpeedMps ?? 0.8) * CONFIG.allure * pxPerM,
+    stretcher: (E.stretcherSpeedMps ?? 0.9) * CONFIG.allure * pxPerM,
+    empty: (E.emptySpeedMps ?? 1.4) * CONFIG.allure * pxPerM,
   };
   const loadMs = (E.loadSec ?? 70) * 1000;
   const unloadMs = (E.unloadSec ?? 30) * 1000;

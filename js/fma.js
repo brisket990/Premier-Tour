@@ -67,7 +67,7 @@ export function fmaData(v, state) {
   const soins = (v.careLog ?? []).map((x) => {
     const it = CONFIG.items[x.action];
     const w = x.w != null ? woundsOf(v)[x.w] : null;
-    const bs = v.status === 'DEAD' ? null : bleedOfCare(x);
+    const bs = v.status === 'DEAD' ? null : bleedOfCare(v, x);
     return { t: formatTime(x.t), txt: `${it?.label ?? x.action}${w ? ` ${woundLabel(w).split(' · ')[1].replace(' (dos)', '')}` : ''}`, bs, par: x.by ?? '' };
   });
   // cases cochées ou décochées à la main (v.fma) : elles priment sur le remplissage automatique
@@ -140,7 +140,7 @@ function html(d, canPose) {
       ${pathos('p-')}
       ${d.on.includes('autre') ? `<div class="fma-r">Préciser :${enc('autres', d.autres)}</div>` : ''}
       <div class="fma-r"><u><b>Diagnostic et traitement :</b></u><span class="fma-sp"></span><span>VVP ${box('', false)}</span><span>Intubé ${box('', false)}</span>${garrot('garrot')}</div>
-      <div class="fma-libre">${d.lesion ? `<em data-f="lesion">${esc(d.lesion)}</em>` : ''}${d.soins.map((s, i) => `<em class="soin" data-f="s${i}${s.bs ?? ''}"><span><small>${s.t}</small> ${esc(s.txt)}${s.par ? ` <small>(${esc(s.par)})</small>` : ''}</span>${s.bs ? `<b class="effet ${s.bs}"><i>${s.bs === 'stop' ? '✓' : '🩸'}</i>${BLEED_TEXT[s.bs]}</b>` : ''}</em>`).join('')}</div>
+      <div class="fma-libre">${d.lesion ? `<em data-f="lesion">${esc(d.lesion)}</em>` : ''}${d.soins.map((s, i) => `<em class="soin" data-f="s${i}${s.bs ?? ''}"><span><small>${s.t}</small> ${esc(s.txt)}${s.par ? ` <small>(${esc(s.par)})</small>` : ''}</span>${s.bs ? `<b class="effet ${s.bs}"><i>${s.bs === 'stop' ? '✓' : s.bs === 'dry' ? '–' : '🩸'}</i>${BLEED_TEXT[s.bs]}</b>` : ''}</em>`).join('')}</div>
     </div>
     <div class="fma-r"><u><b>Évolution :</b></u>${coche('amel', 'Amélioration')}${coche('stab', 'Stabilisation')}${coche('aggr', 'Aggravation', 'aggr', d.aggrave)}</div>
     <div class="fma-r fma-evo">${tri('YELLOW', 'UR', '(U2-U3)', d.tri2 === 'YELLOW', 't2')}${tri('RED', 'UA', '(EU-U1)', d.tri2 === 'RED', 't2')}${tri('BLACK', 'DCD', '', d.dcd, 't2')}</div>

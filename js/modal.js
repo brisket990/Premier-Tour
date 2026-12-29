@@ -10,7 +10,7 @@ import { formatTime } from './hud.js';
 import { KIND_LABEL } from './evolution.js';
 import { woundSpots } from './cardgen.js';
 import { SINUS_NEEDED } from './sinus.js';
-import { isLocal, woundsOf, woundLabel, targetsFor, incompatible, treatedWith, bleedState, bleedOfCare, BLEED_TEXT, woundBleed, WOUND_BLEED_TEXT, priorTq } from './wounds.js';
+import { isLocal, woundsOf, woundLabel, targetsFor, incompatible, treatedWith, bleedOfCare, BLEED_TEXT, woundBleed, WOUND_BLEED_TEXT, priorTq, garrotRefuse } from './wounds.js';
 import { MEASURES, durationMs } from './vitals.js';
 import { createFMA } from './fma.js';
 
@@ -84,9 +84,10 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     const list = targetsFor(v, key);
     if (list.length <= 1) return doCare(key, list[0]?.i);
     const done = treatedWith(v, key);
-    const open = key === 'tourniquet' ? list : list.filter((m) => !done.has(m.i));
+    const open = list.filter((m) => (key === 'tourniquet' ? !garrotRefuse(v, m.i) : !done.has(m.i)));
+    if (!open.length) return doCare(key, list[0].i);          // refus expliqué
     if (open.length === 1) return doCare(key, open[0].i);
-    startPick(key, open.length ? open : list);
+    startPick(key, open);
   }
   function startPick(key, list) {
     closeWoundMenu();
@@ -145,7 +146,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     const opts = Object.entries(CONFIG.items).filter(([k]) => isLocal(k) && !incompatible(k, m));
     const rows = opts.map(([k, it]) => {
       const n = state.inventory[k] ?? 0;
-      const again = k !== 'tourniquet' && done(v, k).has(i);
+      const again = k === 'tourniquet' ? !!garrotRefuse(v, i) : done(v, k).has(i);
       const dis = n <= 0 || again;
       return `<button type="button" data-wcare="${k}" ${dis ? 'disabled' : ''}><span>${ITEM_ICON[k] ?? ''} ${it.label}</span><span class="qty">${again ? 'déjà posé' : n > 0 ? `×${n}` : 'épuisé'}</span></button>`;
     }).join('');
@@ -414,8 +415,8 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
           const who = (c.by || c.who) ? ` <span class="muted">(${c.by ?? c.who})</span>` : '';
           const wm = c.w != null ? woundsOf(v)[c.w] : null;
           const where = wm ? ` <span class="muted">· ${woundLabel(wm).split(' · ')[1]}</span>` : '';
-          const bs = v.status === 'DEAD' ? null : bleedOfCare(c);
-          const bleed = bs ? ` <span class="bleed bleed-${bs}">${bs === 'stop' ? '✓' : '🩸'} ${BLEED_TEXT[bs]}</span>` : '';
+          const bs = v.status === 'DEAD' ? null : bleedOfCare(v, c);
+          const bleed = bs ? ` <span class="bleed bleed-${bs}">${bs === 'stop' ? '✓' : bs === 'dry' ? '–' : '🩸'} ${BLEED_TEXT[bs]}</span>` : '';
           return `<li class="${cls}">${state.mpap ? '' : `<span class="t">${formatTime(c.t)}</span>`}${it.group === 'position' ? 'Position : ' + it.label.toLowerCase() : it.label}${where}${bleed}${who}</li>`;
         }).join('')
       : '<li class="muted">Aucun</li>';

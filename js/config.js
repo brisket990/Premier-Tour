@@ -68,6 +68,11 @@ export const CONFIG = {
     posFlat:     { label: 'À plat dos, jambes tendues',  short: 'À plat',       consumable: false, group: 'position' },
   },
 
+  // --- Allure des personnages ---
+  //  Multiplie toutes les vitesses de déplacement (équipe du joueur, pompiers, SMUR, brancards,
+  //  victimes à pied) données en m/s dans chaque scenario.json. 1 = vitesses réelles.
+  allure: 1.8,
+
   // --- Renforts logistiques (minutes de jeu) ---
   logistics: [
     { atMin: 12, label: 'VL LOG 1', items: { tourniquet: 10, compressive: 15, hemostatic: 6, chestSeal: 8, needle: 4, blanket: 20 } },

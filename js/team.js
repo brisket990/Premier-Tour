@@ -5,6 +5,7 @@
 //  On n'examine / soigne que les victimes à portée (reachMeters).
 //  Cliquer plus loin fait marcher l'équipe (speedMps) : impossible de
 //  « sauter » d'un bout à l'autre de la salle.
+import { CONFIG } from './config.js';
 import { equipesOn, drawSmurTrio } from './equipes.js';
 import { routeTo, advance, victimZ, sameLevel } from './nav.js';
 
@@ -17,7 +18,7 @@ export function createTeam(state, scenario, plan) {
     x: start[0] * plan.w,
     y: start[1] * plan.h,
     reach: (t.reachMeters ?? 4) * pxPerM,
-    speed: (t.speedMps ?? 1.5) * pxPerM,     // px par seconde de jeu
+    speed: (t.speedMps ?? 1.5) * CONFIG.allure * pxPerM,     // px par seconde de jeu
     target: null,                            // { x, y, z?, victim? }
     route: null,                             // trajet en cours (contourne murs et obstacles)
     walkedM: 0,

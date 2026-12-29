@@ -115,11 +115,9 @@ export function pickWound(v, action, need = 1) {
 
 // ---------- saignement d'une plaie après un geste (ce que l'équipe voit) ----------
 const HEMOSTASE = new Set(['tourniquet', 'compressive', 'hemostatic']);
-const RANK = { bleed: 0, slow: 1, stop: 2 };
 const STATE_OF = { stop: 'stop', excessive: 'stop', helpful: 'stop', slow: 'slow', useless: 'bleed', worsen: 'bleed' };
-export const BLEED_TEXT = { stop: 'ne saigne plus', slow: 'saigne moins', bleed: 'saigne toujours' };
+export const BLEED_TEXT = { stop: 'ne saigne plus', slow: 'saigne moins', bleed: 'saigne toujours', dry: 'ne saignait pas' };
 
-/** État du saignement d'une plaie traitée : 'stop' | 'slow' | 'bleed' (null : pas de geste d'hémostase dessus) */
 const CHAIN = [['thigh', 'knee', 'calf', 'leg', 'ankle', 'foot'], ['arm', 'elbow', 'forearm', 'hand']];
 const lvl = (r) => { for (const ch of CHAIN) { const k = ch.indexOf(r); if (k >= 0) return [ch, k]; } return [null, -1]; };
 /** Un garrot posé sur la plaie g arrête aussi la plaie m si elle est plus bas sur le même membre */
@@ -128,19 +126,11 @@ function below(g, m) {
   const [cg, kg] = lvl(g.region), [cm, km] = lvl(m.region);
   return cg && cg === cm && km > kg;
 }
-export function bleedState(v, i) {
-  let best = null;
-  const W = woundsOf(v);
-  for (const c of v.careLog) {
-    if (c.action === 'tourniquet' && c.w != null && c.w !== i && STATE_OF[c.kind] === 'stop' && below(W[c.w], W[i])) best = 'stop';
-    if (c.w !== i || !HEMOSTASE.has(c.action)) continue;
-    const s = STATE_OF[c.kind];
-    if (s && (best == null || RANK[s] > RANK[best])) best = s;
-  }
-  return best;
+/** Ligne du journal des gestes : état de la plaie juste après ce geste (un geste inutile ne fait pas repartir le saignement) */
+export function bleedOfCare(v, c) {
+  if (!HEMOSTASE.has(c.action) || c.w == null) return null;
+  return woundBleed(v, c.w, v.careLog.slice(0, v.careLog.indexOf(c) + 1));
 }
-/** Même chose pour une ligne du journal des gestes */
-export const bleedOfCare = (c) => (HEMOSTASE.has(c.action) && c.w != null ? STATE_OF[c.kind] ?? null : null);
 
 // ---------- hémorragie visible sur chaque plaie (avant même tout geste) ----------
 const ARM = new Set(['arm', 'elbow', 'forearm', 'hand']);
@@ -163,17 +153,37 @@ function hemorrhagic(v) {
  *  'bleed' hémorragie active · 'slow' saigne moins · 'stop' ne saigne plus (geste ou garrot déjà en place)
  *  'dry' pas d'hémorragie · null : blessure qui ne saigne pas par nature (blast, brûlure…)
  */
-export function woundBleed(v, i) {
+export function woundBleed(v, i, log = v.careLog) {
   const W = woundsOf(v), m = W[i];
   if (!m || m.kind === 'tq') return null;
-  const treated = bleedState(v, i);
-  if (treated) return treated;
-  if (!BLEEDING.includes(m.kind)) return null;
   const tq = W.find((t) => t.kind === 'tq' && t.side === m.side && limbOf(t.region) && limbOf(t.region) === limbOf(m.region));
-  if (v.evo?.frozen) return tq ? 'stop' : 'dry';
-  if (hemorrhagic(v).has(i)) return 'bleed';
-  return tq && !tq.bad ? 'stop' : 'dry';
+  let s = null;                                    // état à l'arrivée de l'équipe
+  if (BLEEDING.includes(m.kind)) s = hemorrhagic(v).has(i) ? 'bleed' : tq && !tq.bad ? 'stop' : 'dry';
+  // victime stabilisée (par un geste sur une autre plaie) : plus d'hémorragie active
+  const calme = () => { if (s === 'bleed') s = tq ? 'stop' : 'dry'; };
+  // geste après geste : un geste améliore ou ne change rien, il ne fait jamais repartir le saignement
+  for (const c of log) {
+    const e = HEMOSTASE.has(c.action) && c.w != null ? STATE_OF[c.kind] : null;
+    if (e === 'stop' && (c.w === i || (c.action === 'tourniquet' && below(W[c.w], m)))) s = 'stop';
+    else if (e === 'slow' && c.w === i && s === 'bleed') s = 'slow';
+    if (c.fige) calme();
+  }
+  if (log === v.careLog && v.evo?.frozen) calme();
+  return s;
 }
 export const WOUND_BLEED_TEXT = { ...BLEED_TEXT, bleed: 'hémorragie active', dry: 'pas d\'hémorragie externe' };
 /** garrot posé avant l'arrivée de l'équipe sur ce membre ? */
 export const priorTq = (v, i) => { const W = woundsOf(v), m = W[i]; return !!m && W.some((t) => t.kind === 'tq' && t.side === m.side && limbOf(t.region) === limbOf(m.region) && limbOf(m.region)); };
+
+/** Pourquoi ne pas ajouter de garrot sur cette plaie (null : possible). Le 2e n'est admis que si le 1er ne suffit pas. */
+export function garrotRefuse(v, i) {
+  const n = v.careLog.filter((c) => c.action === 'tourniquet' && c.w === i).length;
+  if (n >= 2) return 'Deux garrots déjà posés sur cette plaie : inutile d\'en ajouter.';
+  const W = woundsOf(v);
+  const autre = W.some((t) => t.kind === 'tq' && !t.bad && t.side === W[i]?.side && limbOf(t.region) && limbOf(t.region) === limbOf(W[i].region))
+    || v.careLog.some((c) => c.action === 'tourniquet' && c.w != null && c.w !== i && STATE_OF[c.kind] === 'stop' && below(W[c.w], W[i]));
+  if (!n && !autre) return null;
+  const s = woundBleed(v, i);
+  if (s === 'bleed' || s === 'slow') return null;
+  return s === 'stop' ? 'Garrot déjà en place et efficace : la plaie ne saigne plus.' : 'Garrot déjà posé sur cette plaie, qui ne saignait pas.';
+}

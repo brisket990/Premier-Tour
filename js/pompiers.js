@@ -38,7 +38,7 @@ export function createPompiers(state, scenario, plan, { playerTeam, onSignal, on
   if (!C.enabled) return { update() {}, draw() {}, teams, bag: () => ({}) };
 
   const pxPerM = plan.w / (scenario.scale?.planWidthMeters ?? 50);
-  const speed = C.speedMps * pxPerM;
+  const speed = C.speedMps * CONFIG.allure * pxPerM;
   const now = () => state.clock.elapsedMs;
   const host = document.getElementById('hud-smur');
   const hostBlock = document.getElementById('hud-smur-block');

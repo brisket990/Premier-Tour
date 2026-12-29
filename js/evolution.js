@@ -14,7 +14,7 @@
 import { CONFIG, STATUS } from './config.js';
 import { logEvent } from './state.js';
 import { rule } from './doctrine.js';
-import { isLocal, woundsOf, incompatible, targetsFor, rightTargets, treatedWith, pickWound, woundLabel } from './wounds.js';
+import { isLocal, woundsOf, incompatible, targetsFor, rightTargets, treatedWith, pickWound, woundLabel, garrotRefuse } from './wounds.js';
 
 const MIN = 60_000;
 
@@ -135,8 +135,11 @@ export function applyCare(state, v, action, opts = {}) {
     }
     if (targetsFor(v, action).length) {
       if (w == null) w = pickWound(v, action, need);
-      if (w != null) {
+      if (w == null) return { ok: false, message: `${item.label} : déjà posé sur chaque plaie possible.` };
+      {
         const done = treatedWith(v, action);
+        const non = action === 'tourniquet' ? garrotRefuse(v, w) : null;
+        if (non) return { ok: false, message: non };
         repeat = done.has(w);
         if (repeat && action !== 'tourniquet') return { ok: false, message: `${item.label} : déjà posé sur cette plaie.` };
         const good = new Set(rightTargets(v, action, need).map((m) => m.i));
@@ -152,6 +155,10 @@ export function applyCare(state, v, action, opts = {}) {
   const isPos = item.group === 'position';
   if (isPos && v.position === action) return { ok: false, message: 'Déjà dans cette position.' };
 
+  // geste sans plaie désignée : pas de pose à l'infini (l'exsufflation, elle, peut être à refaire)
+  if (w == null && consumable && action !== 'needle' && v.status !== STATUS.DEAD
+    && (v.care[action] ?? 0) >= Math.max(effect.count ?? 1, effect.max ?? 1)) return { ok: false, message: `${item.label} : déjà en place.` };
+
   if (consumable) state.inventory[action]--;
   const count = (v.care[action] = (v.care[action] ?? 0) + 1);
 
@@ -164,7 +171,8 @@ export function applyCare(state, v, action, opts = {}) {
     if (count === 1 && effect.type === 'worsen') stretchRemaining(v, now, effect.factor ?? 0.85);
   }
   else if (w != null && (repeat || (!wGood && (effect.type === 'stop' || (action === 'tourniquet' && ['slow', 'excessive'].includes(effect.type)))))) {
-    kind = 'useless';                     // garrot en double, ou pas sur la plaie qui compte
+    // 2e garrot alors que le 1er ne suffit pas : admis, il n'aggrave rien ; sinon garrot en double
+    kind = repeat && action === 'tourniquet' && wGood && effect.type === 'slow' ? 'slow' : 'useless';      // garrot en double, ou pas sur la plaie qui compte
   } else if (w != null && effect.type === 'stop') {
     if (goodCount >= need) { v.evo.frozen = true; v.evo.frozenAt = now; }
     else stretchRemaining(v, now, effect.partial ?? 1.5);
@@ -188,7 +196,8 @@ export function applyCare(state, v, action, opts = {}) {
   if (action === 'tourniquet' && ['stop', 'excessive', 'slow'].includes(kind)) v.garroted = true;
 
   const entry = { action, t: now, kind };
-  if (w != null) { entry.w = w; if (repeat) entry.site = 'double'; else if (!wGood && kind === 'useless') entry.site = 'wrong'; }
+  if (v.evo.frozen) entry.fige = true;             // victime stabilisée à l'issue de ce geste
+  if (w != null) { entry.w = w; if (repeat && kind === 'useless') entry.site = 'double'; else if (!wGood && kind === 'useless') entry.site = 'wrong'; }
   v.careLog.push(entry);
   logEvent(state, 'care', { id: v.id, action, kind, w, site: entry.site ?? null });
 

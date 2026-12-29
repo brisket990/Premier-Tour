@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { TRIAGE, STATUS } from '../config.js';
+import { TRIAGE, STATUS, CONFIG } from '../config.js';
 import { posture } from '../figures.js';
 import { victimZ } from '../nav.js';
 import { record3D, take3D } from '../equipes.js';
@@ -572,7 +572,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       p.obj.rotation.y += dr * Math.min(1, dt * 8);
       champ.suivre(p, o);
-      p.mixer.update(dt);
+      p.mixer.update(dt * (crewState.moving ? Math.min(1.6, CONFIG.allure) : 1));      // le pas suit l'allure
     });
     // périmètre d'action et trajet
     reach.visible = true;
@@ -727,7 +727,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
       }
       // chacun respire à son rythme (plus vite s'il s'aggrave) ; les morts ne respirent plus
       const act = p.actions.get(p.cur);
-      if (act) act.timeScale = rythme(v);
+      if (act) act.timeScale = rythme(v) * (clip === 'marche' ? Math.min(1.6, CONFIG.allure) : 1);
       p.obj.rotation.y = p.yaw + (f ? f.th : 0);
       pose.restore(p);
       p.mixer.update(dt);
@@ -877,7 +877,7 @@ export async function createScene3D({ scenario, plan, planImage, camera, mobile 
     o.rotation.y += dr * Math.min(1, dt * 8);
     play(a.p, anim, 0.35);
     champ.suivre(a.p, o.position);
-    a.p.mixer.update(dt * (anim === 'marche' || anim === 'porter_marche' ? Math.min(1.6, Math.max(0.6, a.spd / 52)) : 1));
+    a.p.mixer.update(dt * (anim === 'marche' || anim === 'porter_marche' ? Math.min(2.1, Math.max(0.6, a.spd / 52)) : 1));
   }
 
   // brancard sous la victime, du conditionnement jusqu'au PMA
