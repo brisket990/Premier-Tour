@@ -422,7 +422,9 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
       : '<li class="muted">Aucun</li>';
 
     refreshSinus(v);
-    fma.refresh(v, flip.dataset.side !== 'back');
+    const news = !popup.hidden || (popupDelay != null && hasNews(v));   // réévaluation à lire d'abord
+    modal.classList.toggle('fma-ombre', lecture || news);
+    fma.refresh(v, flip.dataset.side !== 'back' && !lecture && !news);
     refreshEvac(v);
     refreshVitals(v);
     renderSpots(v);
@@ -469,6 +471,31 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
       </ol>`;
   }
 
+  // ---------- la carte d'abord ----------
+  //  Au premier examen, la carte est seule éclairée, au centre. Elle glisse ensuite à gauche et la FMA
+  //  se remplit : après CONFIG.lectureCarte secondes, au premier clic ou à la première touche.
+  let lecture = false, lectureT = null;
+  function debutLecture() {
+    clearTimeout(lectureT);
+    const f = $('fma');
+    lecture = CONFIG.lectureCarte > 0 && !f.hidden && f.offsetWidth > 0 && getComputedStyle(f).position !== 'absolute' && !document.body.classList.contains('mobile');
+    if (!lecture) return;
+    modal.style.setProperty('--centre', `${Math.round(f.offsetWidth / 2)}px`);
+    modal.classList.add('carte-dabord');
+    refresh();
+  }
+  function finLecture(ms = 0) {
+    if (!lecture) return;
+    clearTimeout(lectureT);
+    lectureT = setTimeout(() => {
+      modal.classList.remove('carte-dabord');           // la carte rejoint sa place…
+      lectureT = setTimeout(() => { lecture = false; if (current) refresh(); }, 450);     // … puis la FMA s'éclaire et s'écrit
+    }, ms);
+  }
+  function stopLecture() { clearTimeout(lectureT); lecture = false; modal.classList.remove('carte-dabord', 'fma-ombre'); }
+  modal.addEventListener('pointerdown', (e) => { if (lecture && flip.dataset.side !== 'back' && !e.target.closest('#evo-popup')) finLecture(); }, true);
+  addEventListener('keydown', (e) => { if (lecture && current && popup.hidden && flip.dataset.side !== 'back' && e.key !== 'Escape') finLecture(); }, true);
+
   // ---------- réévaluation ----------
   function hasNews(v) {
     return v.evo.stage > v.evo.seenStage;
@@ -487,6 +514,8 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     $('evo-content').innerHTML = `${deadBanner}<p class="evo-text">${last.tShow ?? last.text}</p>`
       + (last.params ? `<div class="evo-params">${last.pShow ?? last.params}</div>` : '') + more;
     popup.hidden = false;
+    clearTimeout(lectureT);              // le délai de lecture repart après « Compris »
+    refresh();
   }
 
   function ackEvolution() {
@@ -494,6 +523,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     current.evo.seenStage = current.evo.stage;
     popup.hidden = true;
     refresh();
+    finLecture(CONFIG.lectureCarte * 1000);
   }
   $('evo-ok').addEventListener('click', ackEvolution);
 
@@ -556,7 +586,9 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
       showFront();
     }
     modal.hidden = false;
+    stopLecture();
     refresh();
+    if (backSrc) debutLecture();
     // la fiche imprimée = état initial ; s'il a changé depuis, on l'annonce par-dessus
     const news = hasNews(victim);
     if (backSrc) {
@@ -566,6 +598,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
         spotsKey = ''; refresh();
         if (onRevealed?.(victim) === false) return; // false = la partie s'arrête (mode non autorisé)
         if (news) showEvolution();
+        else finLecture(CONFIG.lectureCarte * 1000);
       });
     } else if (news) {
       popupDelay = setTimeout(showEvolution, 150);
@@ -582,6 +615,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     modal.hidden = true;
     popup.hidden = true;
     pick = null; closeWoundMenu();
+    stopLecture();
     fma.close();
     img.removeAttribute('src');
     current = null;

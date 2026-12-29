@@ -1182,8 +1182,19 @@ body.mobile .wound-menu { align-content: start; }
 /* ---------- Fiche médicale de l'avant (js/fma.js) ---------- */
 /* Dimensions en cqw (largeur du volet) : la fiche garde ses proportions partout */
 #victim-modal .modal-inner { width: min(97vw, 1620px); }
-.fma-pane { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: 10px 10px 10px 0; container-type: inline-size; scrollbar-width: thin; }
+.fma-pane { flex: 1; min-width: 0; min-height: 0; overflow: hidden scroll; padding: 10px 10px 10px 0; container-type: inline-size; scrollbar-width: thin; }
+#victim-modal .care-col, .fma-pane { scrollbar-width: thin; scrollbar-color: #4a5160 transparent; }
 .fma-pane[hidden] { display: none; }
+/* La carte d'abord : elle reste seule éclairée, au centre, le temps de la lire ; la FMA attend dans l'ombre (js/modal.js) */
+@media (min-width: 761px) {
+  body:not(.mobile) .avec-fma .modal-body { transition: transform .5s cubic-bezier(.3, .7, .2, 1); }
+  body:not(.mobile) .avec-fma .fma-pane, body:not(.mobile) .avec-fma .care-panel { transition: filter .45s, opacity .45s; }
+  body:not(.mobile) .avec-fma.carte-dabord .modal-body { transform: translateX(var(--centre, 0)); z-index: 3; transition: none; }
+  body:not(.mobile) .avec-fma.carte-dabord .flip { filter: drop-shadow(0 0 26px rgba(255, 255, 255, .28)); }
+  body:not(.mobile) .avec-fma.fma-ombre .fma-pane { filter: brightness(.2) saturate(.4); }
+  body:not(.mobile) .avec-fma.carte-dabord .care-panel { opacity: .4; }
+}
+@media (prefers-reduced-motion: reduce) { .avec-fma .modal-body, .avec-fma .fma-pane, .avec-fma .care-panel { transition: none !important; } }
 .fma-pane:not([hidden]) { display: flex; flex-direction: column; }
 .fma-page { flex: none; }
 .fma-page:first-child { margin-top: auto; } .fma-page:last-child { margin-bottom: auto; }

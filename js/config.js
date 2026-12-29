@@ -73,6 +73,11 @@ export const CONFIG = {
   //  victimes à pied) données en m/s dans chaque scenario.json. 1 = vitesses réelles.
   allure: 1.8,
 
+  // --- Lecture de la carte ---
+  //  Première ouverture d'une victime : la carte seule est éclairée, au centre ; la FMA reste dans
+  //  l'ombre et ne se remplit qu'après ce délai (secondes réelles), ou au premier clic. 0 = désactivé.
+  lectureCarte: 5,
+
   // --- Renforts logistiques (minutes de jeu) ---
   logistics: [
     { atMin: 12, label: 'VL LOG 1', items: { tourniquet: 10, compressive: 15, hemostatic: 6, chestSeal: 8, needle: 4, blanket: 20 } },
