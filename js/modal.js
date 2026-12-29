@@ -330,8 +330,12 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
   };
   rescPost.addEventListener('click', rescAction('post'));
   rescFree.addEventListener('click', rescAction('free'));
+  // sur la carte : une seule icône pour poster puis rappeler (personne de libre : le message dit pourquoi)
+  const secouriste = $('secouriste');
+  secouriste.addEventListener('click', () => rescAction(current && rescuers?.of(current) ? 'free' : 'post')());
 
   function refreshRescuer(v) {
+    secouriste.hidden = !rescuers;
     if (!rescuers) return;
     const r = rescuers.of(v);
     const s = rescuers.summary();
@@ -343,9 +347,16 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     rescPost.hidden = !!r;
     rescPost.disabled = !s.free || v.status === 'DEAD' || ['pma', 'transport', 'loading', 'walking'].includes(v.evac?.state);
     rescFree.hidden = !r;
-    // affiché à côté du bouton, dans le bandeau : combien sont libres, ou pourquoi c'est grisé
-    rescPost.dataset.info = v.status === 'DEAD' ? 'victime décédée' : ['pma', 'transport', 'loading', 'walking'].includes(v.evac?.state) ? 'victime évacuée'
-      : s.free ? `${s.free} libre${s.free > 1 ? 's' : ''}` : s.total ? 'tous occupés' : s.next ? `${s.next.org} dans ${Math.ceil(s.next.inMs / 60000)} min` : 'aucun sur place';
+    // icône de la carte : combien sont libres, dans combien de temps ils arrivent, ou ce que fait celui qui est posté
+    const min = s.next ? Math.ceil(s.next.inMs / 60000) : 0;
+    const non = !r && rescPost.disabled;
+    secouriste.classList.toggle('fait', !!r);
+    secouriste.classList.toggle('non', non);
+    secouriste.setAttribute('aria-pressed', String(!!r));
+    secouriste.children[1].textContent = !r ? 'Secouriste' : /compression/.test(r.mode) ? 'Comprime' : 'Surveille';
+    secouriste.children[2].textContent = r ? '✓' : s.free ? s.free : !s.total && s.next ? `${min} min` : '0';
+    secouriste.title = r ? `${rescStatus.title} · cliquer pour le rappeler`
+      : non ? (s.total ? 'Aucun secouriste disponible pour cette victime' : rescStatus.title) : `Poster un secouriste auprès de la victime · ${rescStatus.title}`;
   }
 
   function refreshEvac(v) {

@@ -27,6 +27,7 @@ export const DESSIN = {
   oxygen: mat('<path d="M9 11C9 1 34 2 47 7" fill="none" stroke="#3aa36a" stroke-width="2.4"/><rect x="12" y="13" width="33" height="17" rx="7" fill="#fff"/><path d="M22 13v17M38 13v17" stroke="#b9c4cf" stroke-width="1"/><path d="M12.5 18H9v-5H6M9 18v7h3.5" fill="none" stroke="#76838f" stroke-width="3"/><rect x="3" y="8.5" width="8" height="5.5" rx="1.5" fill="#4a5160"/><text x="30" y="25.4" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="800" fill="#1565c0" stroke="none">O₂</text><path d="M47 6c6-4 13 0 14 7 1 8-2 15-7 17-5-1-8.5-6-9-12-.3-5 0-9 2-12z" fill="#a9e3c3"/><path d="M50 14c2-2 5-2 7 0M50.5 20c2 1.5 4 1.5 6 0" fill="none" stroke="#2c7d50"/>'),
 };
 const SAC = svg('<path d="M11 9V6.500A2.500 2.500 0 0 1 13.500 4h5A2.500 2.500 0 0 1 21 6.500V9" fill="none" stroke="#7f1016" stroke-width="2.200"/><rect x="3" y="8.500" width="26" height="19.500" rx="4" fill="#d32029"/><path d="M3 14.500h26" stroke="#8e1219" stroke-width="1.400"/><rect x="3" y="21.500" width="26" height="2.600" fill="#e9edf1"/><circle cx="16" cy="17.500" r="5" fill="#fff"/><path d="M16 14.600v5.800M13.100 17.500h5.800" stroke="#d32029" stroke-width="2"/>');
+const SECOURISTE = svg('<path d="M3 30c0-7.500 5-11 13-11s13 3.500 13 11z" fill="#1d3f72"/><path d="M7.500 20.800 11 30h3l-3.200-10.600zM24.500 20.800 21 30h-3l3.200-10.600z" fill="#ffb300"/><circle cx="16" cy="13" r="6.200" fill="#f1c9a5"/><path d="M7.500 12.500C7.500 6 11 2.500 16 2.500s8.500 3.500 8.500 10c-5-1.800-12-1.800-17 0z" fill="#d32029"/><path d="M6.300 13.300c6-2.600 13.400-2.600 19.400 0" fill="none" stroke="#8e1219" stroke-width="1.800" stroke-linecap="round"/><path d="M16 4.600v5M13.500 7.100h5" stroke="#fff" stroke-width="1.800"/>');
 
 export function createSac({ modal, fma, careBox, posBox, toast }) {
   const $ = (id) => document.getElementById(id);
@@ -38,6 +39,7 @@ export function createSac({ modal, fma, careBox, posBox, toast }) {
   const chez = [[careBox, T.sac], [posBox, T.pos], [toast, outils.parentNode], [$('evac-bloc'), evac]].map(([e, ici]) => ({ e, ici, parent: e.parentNode, suite: e.nextSibling }));
   let surCarte = false, minuteur = null;
   bSac.innerHTML = `${SAC}<span>Sac</span>`;
+  $('secouriste').innerHTML = `${SECOURISTE}<span></span><em></em>`;      // état mis à jour par js/modal.js
 
   function fermer() { for (const k in T) T[k].hidden = true; for (const b of [bSac, bPos]) b.setAttribute('aria-expanded', 'false'); }
   function ouvrir(k) {
@@ -70,7 +72,8 @@ export function createSac({ modal, fma, careBox, posBox, toast }) {
     const p = v.position && picto[v.position] ? v.position : 'posFlat';
     if (bPos.dataset.p !== p + !!v.position) {
       bPos.dataset.p = p + !!v.position;
-      bPos.innerHTML = `<svg viewBox="0 0 44 21" aria-hidden="true">${picto[p]}</svg><span>Position${v.position ? ' ✓' : ''}</span>`;
+      bPos.innerHTML = `<svg viewBox="0 0 44 21" aria-hidden="true">${picto[p]}</svg><span>Position</span>`;
+      bPos.classList.toggle('fait', !!v.position);
     }
   }
   return { refresh, fermer, ouvert: () => !T.sac.hidden || !T.pos.hidden };

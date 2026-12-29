@@ -132,6 +132,7 @@
               <div id="outils" class="outils" hidden>
                 <button type="button" data-tiroir="sac" title="Ouvrir le sac : gestes" aria-expanded="false"></button>
                 <button type="button" data-tiroir="pos" title="Position d'attente" aria-expanded="false"></button>
+                <button type="button" id="secouriste"></button>
               </div>
               <div id="evac-carte" class="evac-carte" hidden></div>      <!-- évacuation, sous le choix de tri -->
               <div id="tiroir-sac" class="tiroir sac" hidden></div>
@@ -187,9 +188,9 @@
           <h3>Réalisés</h3>
           <ul id="care-done" class="care-done"></ul>
           </div>
-          <!-- ordinateur : secouriste dans le bandeau du haut, évacuation sur la carte (js/sac.js) -->
+          <!-- ordinateur : secouriste et évacuation sont sur la carte (js/sac.js) -->
           <div class="care-sec" data-sec="evac">
-          <div class="evac-bloc">
+          <div class="evac-bloc" id="resc-bloc">
           <h3 class="resc-title">Secouriste</h3>
           <div id="resc-status" class="evac-status"></div>
           <div class="evac-buttons">
