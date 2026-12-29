@@ -68,7 +68,7 @@ export function fmaData(v, state) {
     const it = CONFIG.items[x.action];
     const w = x.w != null ? woundsOf(v)[x.w] : null;
     const bs = v.status === 'DEAD' ? null : bleedOfCare(x);
-    return `${it?.label ?? x.action}${w ? ` ${woundLabel(w).split(' · ')[1].replace(' (dos)', '')}` : ''} ${formatTime(x.t)}${bs ? `, ${BLEED_TEXT[bs]}` : ''}${x.by ? ` (${x.by})` : ''}`;
+    return { t: formatTime(x.t), txt: `${it?.label ?? x.action}${w ? ` ${woundLabel(w).split(' · ')[1].replace(' (dos)', '')}` : ''}`, bs, par: x.by ?? '' };
   });
   // cases cochées ou décochées à la main (v.fma) : elles priment sur le remplissage automatique
   const main = v.fma ?? {};
@@ -140,7 +140,7 @@ function html(d, canPose) {
       ${pathos('p-')}
       ${d.on.includes('autre') ? `<div class="fma-r">Préciser :${enc('autres', d.autres)}</div>` : ''}
       <div class="fma-r"><u><b>Diagnostic et traitement :</b></u><span class="fma-sp"></span><span>VVP ${box('', false)}</span><span>Intubé ${box('', false)}</span>${garrot('garrot')}</div>
-      <div class="fma-libre">${d.lesion ? `<em data-f="lesion">${esc(d.lesion)}</em>` : ''}${d.soins.map((s, i) => `<em data-f="s${i}">– ${esc(s)}</em>`).join('')}</div>
+      <div class="fma-libre">${d.lesion ? `<em data-f="lesion">${esc(d.lesion)}</em>` : ''}${d.soins.map((s, i) => `<em class="soin" data-f="s${i}${s.bs ?? ''}"><span><small>${s.t}</small> ${esc(s.txt)}${s.par ? ` <small>(${esc(s.par)})</small>` : ''}</span>${s.bs ? `<b class="effet ${s.bs}"><i>${s.bs === 'stop' ? '✓' : '🩸'}</i>${BLEED_TEXT[s.bs]}</b>` : ''}</em>`).join('')}</div>
     </div>
     <div class="fma-r"><u><b>Évolution :</b></u>${coche('amel', 'Amélioration')}${coche('stab', 'Stabilisation')}${coche('aggr', 'Aggravation', 'aggr', d.aggrave)}</div>
     <div class="fma-r fma-evo">${tri('YELLOW', 'UR', '(U2-U3)', d.tri2 === 'YELLOW', 't2')}${tri('RED', 'UA', '(EU-U1)', d.tri2 === 'RED', 't2')}${tri('BLACK', 'DCD', '', d.dcd, 't2')}</div>
@@ -200,9 +200,14 @@ export function createFMA(el, { state, onTriage, onSinus, onMeasure, onGarrot })
     el.scrollTop = autre ? 0 : top;
     if (!ready) return;
     const deja = lus.get(v.id) ?? new Set();
-    let i = 0;
+    let i = 0, dernier = null;
     for (const f of el.querySelectorAll('[data-f]')) {
-      if (!deja.has(f.dataset.f)) { f.classList.add('neuf'); f.style.animationDelay = `${Math.min(1200, i++ * 60)}ms`; }
+      if (!deja.has(f.dataset.f)) { f.classList.add('neuf'); if (!autre && f.matches('.soin')) dernier = f; f.style.animationDelay = `${Math.min(1200, i++ * 60)}ms`; }
+    }
+    // nouveau geste hors de vue : la fiche défile pour montrer son effet
+    if (dernier) {
+      const r = dernier.getBoundingClientRect(), c = el.getBoundingClientRect();
+      if (r.bottom > c.bottom - 8 || r.top < c.top) el.scrollBy({ top: r.bottom - c.bottom + 40, behavior: 'smooth' });
     }
     lus.set(v.id, new Set([...el.querySelectorAll('[data-f]')].map((f) => f.dataset.f)));
   }

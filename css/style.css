@@ -1239,6 +1239,14 @@ body.mobile .wound-menu { align-content: start; }
 .fma-libre { min-height: calc(21 * var(--u)); padding: calc(.4 * var(--u)) 0; }
 .fma-libre.petit { min-height: calc(9 * var(--u)); }
 .fma-libre em { display: block; }
+/* gestes réalisés : l'effet sur le saignement en étiquette de couleur, alignée à droite */
+.fma-libre .soin { display: flex; align-items: center; justify-content: space-between; gap: calc(1.2 * var(--u)); margin-top: calc(.7 * var(--u)); }
+.fma-libre .soin small { font: 500 calc(2.3 * var(--u)) system-ui, sans-serif; opacity: .8; }
+.fma-libre .effet { flex: none; display: flex; align-items: center; gap: calc(.8 * var(--u)); padding: calc(.45 * var(--u)) calc(1.3 * var(--u)); border-radius: calc(1 * var(--u)); color: #fff; font: 700 calc(2.7 * var(--u)) / 1.2 system-ui, sans-serif; white-space: nowrap; }
+.fma-libre .effet i { display: grid; place-items: center; width: calc(3.8 * var(--u)); height: calc(3.8 * var(--u)); border-radius: 50%; background: #fff; color: #2e7d32; font-style: normal; font-size: calc(2.5 * var(--u)); line-height: 1; }
+.fma-libre .effet.stop { background: #2e7d32; }
+.fma-libre .effet.slow { background: #bf4a00; }
+.fma-libre .effet.bleed { background: #c40000; }
 .fma-evo { justify-content: space-around; }
 .fma-navette { border-top: 2px dashed #9a958a; border-radius: 0 0 calc(1.2 * var(--u)) calc(1.2 * var(--u)); }
 .fma-page h5, .fma-num u { white-space: nowrap; }
@@ -1267,6 +1275,7 @@ body.mobile .wound-menu { align-content: start; }
   body:not(.mobile) .avec-fma .care-sec[data-sec="evac"] { display: flex; align-items: center; min-width: 0; }
   body:not(.mobile) .avec-fma .evac-bloc:not(.sur-fma) { display: flex; align-items: center; gap: 8px; min-width: 0; }
   body:not(.mobile) .avec-fma .evac-bloc ~ .evac-bloc:not(.sur-fma) { flex: 0 1 auto; margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--line); }
+  body:not(.mobile) .avec-fma .evac-bloc:has(#evac-status.s-none) { flex: none; }      /* que des boutons : c'est le texte du secouriste qui se raccourcit */
   body:not(.mobile) .avec-fma .evac-bloc h3, body:not(.mobile) .avec-fma #evac-status.s-none { display: none; }
   body:not(.mobile) .avec-fma .evac-bloc .evac-status { margin: 0; min-width: 60px; max-width: 300px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   body:not(.mobile) .avec-fma .evac-bloc .evac-buttons { display: flex; flex: none; gap: 6px; }
