@@ -149,6 +149,8 @@
             <button id="evo-ok">Compris</button>
           </div>
         </div>
+        <!-- Fiche médicale de l'avant : se remplit au fil de l'examen (js/fma.js) -->
+        <section id="fma" class="fma-pane" aria-label="Fiche médicale de l'avant" hidden></section>
         <aside class="care-panel">
           <button type="button" id="care-close-mob" class="care-close-mob">▾ Revoir la fiche en grand</button>
           <div class="care-col scroll-hint">
@@ -189,7 +191,7 @@
           <h3 id="sinus-title">Identification</h3>
           <div id="sinus-status" class="evac-status"></div>
           <div class="evac-buttons">
-            <button id="sinus-btn" type="button" class="sinus-btn" title="Bracelet SINUS + fiche médicale de l'avant : obligatoires avant toute évacuation">🏷 Bracelet SINUS + FMA</button>
+            <button id="sinus-btn" type="button" class="sinus-btn" title="Bracelet SINUS, autocollant sur la FMA : obligatoire avant toute évacuation">🏷 Poser le bracelet SINUS</button>
           </div>
           <h3>Évacuation</h3>
           <button id="evac-pma" type="button" class="mpap-only pma-btn">🏥 Envoyer au PMA</button>
@@ -209,6 +211,7 @@
           </div>
         </aside>
         <nav class="care-tabs" aria-label="Soins">
+          <button type="button" data-sec="fma"><span>📋</span>FMA</button>
           <button type="button" data-sec="gestes"><span>🩹</span>Gestes</button>
           <button type="button" data-sec="position"><span>🛏️</span>Position</button>
           <button type="button" data-sec="constantes"><span>❤️</span>Constantes</button>

@@ -164,7 +164,7 @@ export function createDebrief(state, { history } = {}) {
         ${kpi(d.redDelay != null ? formatTime(d.redDelay) : '—', 'délai moyen d’examen des UA')}
         ${state.evac ? kpi(`${d.pmaRed}/${d.redTotal}`, 'UA arrivées au PMA', d.pmaRed ? 'good' : 'bad') : ''}
         ${state.evac ? kpi(d.pma, 'victimes au PMA (total)') : ''}
-        ${state.evac ? kpi(`${d.sinus}/${d.sinusAlive}`, 'victimes identifiées (bracelet SINUS + FMA)') : ''}
+        ${state.evac ? kpi(`${d.sinus}/${d.sinusAlive}`, 'victimes identifiées (bracelet SINUS)') : ''}
         ${state.evac ? kpi(d.sinusMissing, 'évacuées sans bracelet SINUS', d.sinusMissing ? 'bad' : 'good') : ''}
         ${state.evac ? kpi(d.pmaDelay != null ? formatTime(d.pmaDelay) : '—', 'délai moyen demande → PMA des UA') : ''}
         ${kpi(d.cares.length, 'gestes réalisés par vous')}

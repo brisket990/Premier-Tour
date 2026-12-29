@@ -6,10 +6,12 @@
 //  - oxygène : masque sur le visage, bouteille posée à côté, tuyau ;
 //  - couverture de survie : feuille dorée froissée, drapée sur le corps
 //    (hors tête), calculée à partir de la pose réelle du personnage.
+//  - bracelet SINUS : au poignet dès qu'il est posé.
 //  Tout est placé à partir des os et des sommets animés : ça suit la
 //  pose, quel que soit le gabarit (adulte, enfant, senior).
 
 import * as THREE from 'three';
+import { woundsOf } from '../wounds.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
@@ -32,6 +34,8 @@ function bagGeometry() {
 
 export function createAccessoires() {
   const M = {
+    bracelet: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, side: THREE.DoubleSide, emissive: 0x3a3a3a }),
+    lisere: new THREE.MeshStandardMaterial({ color: 0xffd400, roughness: 0.5, side: THREE.DoubleSide, emissive: 0x4a3c00 }),
     sac: new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.75, metalness: 0.05 }),
     bande: new THREE.MeshStandardMaterial({ color: 0xd8dde3, roughness: 0.3, metalness: 0.6, emissive: 0x30343a }),
     masque: new THREE.MeshStandardMaterial({ color: 0xc8f0d8, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.72, side: THREE.DoubleSide, emissive: 0x1e3a2a }),
@@ -43,6 +47,8 @@ export function createAccessoires() {
     couverture: new THREE.MeshStandardMaterial({ color: 0xd9a63a, roughness: 0.4, metalness: 0.6, side: THREE.DoubleSide, flatShading: true, emissive: 0x2a1c04 }),
   };
   const G = {
+    bracelet: new THREE.CylinderGeometry(0.043, 0.043, 0.026, 20, 1, true),
+    etiquette: new THREE.BoxGeometry(0.03, 0.05, 0.004),
     sac: bagGeometry(),
     bande: new THREE.BoxGeometry(0.54, 1, 0.012),
     masque: new THREE.ConeGeometry(0.05, 0.065, 18, 1, true),
@@ -483,6 +489,29 @@ export function createAccessoires() {
 
   const hide = (o) => { if (o) o.visible = false; };
 
+  // ---------- bracelet SINUS : au poignet, à la cheville si les deux bras sont amputés ----------
+  // Fixé à l'os (il suit le membre) : anneau blanc à liseré jaune et son étiquette.
+  function placeSinus(p) {
+    const W = p.wounds ? woundsOf(p.v).filter((m) => m.kind === 'amput') : [];
+    const libre = (re, s) => !W.some((m) => m.side === s && re.test(m.region));
+    const BRAS = /arm|elbow|hand/, JAMBE = /thigh|knee|calf|leg|ankle|foot/;
+    const bout = libre(BRAS, 'L') ? ['lowerarm_l', 'hand_l'] : libre(BRAS, 'R') ? ['lowerarm_r', 'hand_r']
+      : libre(JAMBE, 'L') ? ['calf_l', 'foot_l'] : libre(JAMBE, 'R') ? ['calf_r', 'foot_r'] : null;
+    const os = bout && p.obj.getObjectByName(bout[0]), fin = bout && p.obj.getObjectByName(bout[1]);
+    p.sinus = new THREE.Group();
+    if (!os || !fin) return;
+    const k = os.getWorldPosition(a).distanceTo(fin.getWorldPosition(b)) / (fin.position.length() || 1);     // mètres par unité de l'os
+    const r0 = /calf/.test(bout[0]) ? 1.35 : 1;
+    const anneau = new THREE.Mesh(G.bracelet, M.bracelet), bord = new THREE.Mesh(G.bracelet, M.lisere), carte = new THREE.Mesh(G.etiquette, M.bracelet);
+    bord.scale.set(1.015, 0.3, 1.015); bord.position.y = -0.012;
+    carte.position.set(0, 0.004, 0.047);
+    p.sinus.add(anneau, bord, carte);
+    p.sinus.position.copy(fin.position).multiplyScalar(0.9);
+    p.sinus.quaternion.setFromUnitVectors(UP, c.copy(fin.position).normalize());
+    p.sinus.scale.setScalar(r0 / k);
+    os.add(p.sinus);
+  }
+
   /** À appeler après la mise à jour de l'animation de la victime */
   function update(p, v, now) {
     if (!p.ready) return;
@@ -499,6 +528,8 @@ export function createAccessoires() {
     // oxygène
     const o2 = !!v.care?.oxygen && v.status !== 'DEAD' && !moving;
     if (!(o2 && placeO2(p, !lifted))) { hide(p.o2?.mask); hide(p.o2?.bottle); hide(p.o2?.tube); }
+    // bracelet SINUS
+    if (v.sinus && !p.sinus) placeSinus(p);
     // couverture
     if (v.care?.blanket && !moving) placeBlanket(p, now);
     else { hide(p.blanket); p.blanketAt = null; p.blanketSig = null; }

@@ -10,10 +10,11 @@ import { logEvent } from './state.js';
 
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 
-/** Numéro du bracelet (8 chiffres, présenté « 4 + 4 ») */
+/** Numéro du bracelet, au format des bracelets d'exercice : FR-<département>-NOVI-0000-TR-00-01-72 (inventé, unique par victime) */
 export function sinusNumber(v) {
-  const n = String(10000000 + (hash('SINUS' + v.id) % 90000000));
-  return `${n.slice(0, 4)} ${n.slice(4)}`;
+  const [, pre, num] = /^(\D*)(\d+)/.exec(v.id) ?? [null, v.id, 0];
+  const n = String((hash('SINUS' + pre) % 9000) + Number(num)).padStart(6, '0');
+  return `FR-${pre.startsWith('NI') ? '060' : '750'}-NOVI-0000-TR-${n.slice(0, 2)}-${n.slice(2, 4)}-${n.slice(4)}`;
 }
 
 /** Pose du bracelet et de la FMA */
@@ -22,7 +23,7 @@ export function poseSinus(state, v, by = null) {
   if (v.sinus) return { ok: false, message: `Bracelet SINUS déjà posé (n° ${v.sinus.num}).` };
   v.sinus = { num: sinusNumber(v), t: state.clock.elapsedMs, by };
   logEvent(state, 'sinus', { id: v.id, num: v.sinus.num, by });
-  return { ok: true, message: `Bracelet SINUS n° ${v.sinus.num} posé, FMA remplie.` };
+  return { ok: true, message: `Bracelet SINUS n° ${v.sinus.num} posé, autocollant collé sur la FMA.` };
 }
 
 export const SINUS_NEEDED = '⚠ Posez d\'abord le bracelet SINUS et la FMA avant d\'évacuer la victime.';

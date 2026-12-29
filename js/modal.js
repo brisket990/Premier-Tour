@@ -12,6 +12,7 @@ import { woundSpots } from './cardgen.js';
 import { SINUS_NEEDED } from './sinus.js';
 import { isLocal, woundsOf, woundLabel, targetsFor, incompatible, treatedWith, bleedState, bleedOfCare, BLEED_TEXT, woundBleed, WOUND_BLEED_TEXT, priorTq } from './wounds.js';
 import { MEASURES, durationMs } from './vitals.js';
+import { createFMA } from './fma.js';
 
 const JUDGE_LABEL = { exact: 'Tri juste', accepted: 'Tri défendable', over: 'Sur-tri', under: 'Sous-tri' };
 
@@ -257,16 +258,18 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
   const evacPrio = $('evac-priority');
   const sinusBtn = $('sinus-btn');
   const sinusStatus = $('sinus-status');
-  sinusBtn.addEventListener('click', () => {
+  const poseBracelet = () => {
     if (!current || !onSinus) return;
     const res = onSinus(current.id);
     if (res) { toast.textContent = res.message; toast.classList.toggle('warn', !res.ok); }
     refresh();
-  });
+  };
+  sinusBtn.addEventListener('click', poseBracelet);
+  const fma = createFMA($('fma'), { state, onTriage: (cat) => setTriage(cat), onSinus: onSinus ? poseBracelet : null });
   function refreshSinus(v) {
     if (!onSinus) { $('sinus-title').hidden = sinusStatus.hidden = sinusBtn.hidden = true; return; }
     const s = v.sinus;
-    sinusStatus.textContent = s ? `🏷 SINUS n° ${s.num} · FMA remplie${s.by ? ` (${s.by})` : ''}` : 'Non identifiée : ni bracelet SINUS ni FMA';
+    sinusStatus.textContent = s ? `🏷 ${s.num}${s.by ? ` (${s.by})` : ''}` : 'Pas encore de bracelet SINUS';
     sinusStatus.className = `evac-status ${s ? 's-sinus' : 's-nosinus'}`;
     sinusBtn.hidden = !!s;
   }
@@ -408,6 +411,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
       : '<li class="muted">Aucun</li>';
 
     refreshSinus(v);
+    fma.refresh(v, flip.dataset.side !== 'back');
     refreshEvac(v);
     refreshVitals(v);
     renderSpots(v);
@@ -567,6 +571,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     modal.hidden = true;
     popup.hidden = true;
     pick = null; closeWoundMenu();
+    fma.close();
     img.removeAttribute('src');
     current = null;
     onClose?.();
