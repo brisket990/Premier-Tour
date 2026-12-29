@@ -39,12 +39,12 @@ import { createMusic } from './musique.js';
 import { showControls } from './controls.js';
 import { setupMobile, setupCloseOnBackdrop } from './mobile.js';
 import { setupViewToggle, setViewHandler } from './figures.js';
-import { getVictimStyle, setVictimStyle, nextVictimStyle, STYLE_LABEL, STYLE_BUTTON } from './victimes3d.js';
+import { getVictimStyle, setVictimStyle, victimesMPAP, nextVictimStyle, STYLE_LABEL, STYLE_BUTTON } from './victimes3d.js';
 import { loadSprites, spritesWanted } from './sprites.js';
 import { loadEquipes } from './equipes.js';
 import { countGame, showCounter } from './counter.js';
 import { createMixer } from './mixer.js';
-import { startMeasure, updateMeasures } from './vitals.js';
+import { readNow, startMeasure, updateMeasures } from './vitals.js';
 import { setReal, realizeVictim } from './realmode.js';
 import { createHost, createPlayer, ROLES, drawLook } from './multi.js';
 import { setupScrollHints } from './scrollhint.js';
@@ -113,6 +113,7 @@ async function boot() {
   }
   const zones = scenario.zones;
   const MPAP = !!scenario.mpapOf;
+  victimesMPAP(MPAP);
   const REAL = !!choice.real;            // mode réel : fiches sans constantes chiffrées
   setReal(REAL);
   // multijoueur : l'hôte (PC formateur) fait tourner la simulation, les joueurs la suivent
@@ -411,6 +412,7 @@ async function boot() {
       e.seenStage = stage;
       v.status = stage ? (STATUS[e.stages[stage - 1].status] ?? v.status0) : v.status0;
       v.mpapT = min;
+      v.vitals = [];          // les constantes relevées ne valent plus pour ce moment-là
       logEvent(state, 'mpap-evo', { id: v.id, min, stage });
       if (e.frozen && target > stage) return { message: 'Stabilisée par un geste : plus d\'aggravation.' };
       return { message: stage ? `T+${min} min : ${e.stages[stage - 1].text}` : (min ? `T+${min} min : pas d'aggravation à ce stade.` : 'État initial de la fiche.') };
@@ -427,7 +429,7 @@ async function boot() {
       hud.update(state);
       return res;
     },
-    onSinus: MPAP ? null : (id) => {
+    onSinus: (id) => {
       if (HOST) return hostOnly();
       const v = state.byId.get(id);
       if (PLAYER) { mpSend({ t: 'sinus', vid: id }, 'sinus'); if (v && !v.sinus) v.sinus = { num: '…', t: state.clock.elapsedMs }; return SENT; }
@@ -454,7 +456,8 @@ async function boot() {
       return res;
     },
     // constantes : la mesure prend du temps ; il faut rester auprès de la victime
-    onMeasure: MPAP ? null : (id, k) => {
+    onMeasure: (id, k) => {
+      if (MPAP) return readNow(state, state.byId.get(id), k);      // pas de chrono : résultat immédiat
       if (HOST) return hostOnly();
       if (PLAYER) { mpSend({ t: 'measure', vid: id, k }, 'measure'); return SENT; }
       return startMeasure(state, state.byId.get(id), k, {}, true);   // solo : l'équipe SMUR entière (mesures en parallèle)

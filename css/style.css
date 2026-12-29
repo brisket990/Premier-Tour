@@ -1425,4 +1425,14 @@ body.mobile .gcs { left: 6px; right: 6px; width: auto; bottom: 6px; max-height: 
 body.mobile .fma-pane:not([hidden]) { display: none; padding: 6px; }
 body.mobile #victim-modal[data-sec="fma"] .fma-pane:not([hidden]) { display: flex; }
 body.mobile #victim-modal[data-sec="fma"] .modal-body, body.mobile #victim-modal[data-sec="fma"] .care-panel { display: none; }
-.mpap .care-tabs [data-sec="fma"] { display: none; }
+.mpap .care-tabs [data-sec="constantes"] { display: none; }      /* déjà sur la FMA */
+/* MPAP : évolution dans l'en-tête, « Envoyer au PMA » sous le choix de tri */
+@media (min-width: 761px) {
+  body.mpap:not(.mobile) .avec-fma .care-sec[data-sec="evac"] .mpap-only { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  body.mpap:not(.mobile) .avec-fma .mpap-only h3 { flex: none; margin: 0; }
+  body.mpap:not(.mobile) .avec-fma .mpap-evo { flex: none; grid-template-columns: repeat(5, 54px); }
+  body.mpap:not(.mobile) .avec-fma .mpap-evo-note, body.mpap #victim-modal #secouriste { display: none; }
+  body.mpap #victim-modal .evac-carte .evac-buttons { display: none; }
+  body.mpap #victim-modal .evac-carte .pma-btn { flex: 1 1 60%; width: auto; margin: 0; padding: 0; font: 700 clamp(10px, 3.6cqw, 19px) / 1 system-ui, sans-serif; }
+  body.mpap #victim-modal .evac-carte .evac-status { display: none; }
+}

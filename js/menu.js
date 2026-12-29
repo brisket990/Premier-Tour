@@ -5,7 +5,7 @@
 
 import { decedesPour } from './decedes.js';
 import { CONFIG } from './config.js';
-import { getVictimStyle, setVictimStyle } from './victimes3d.js';
+import { getVictimStyle, setVictimStyle, victimesMPAP } from './victimes3d.js';
 import { scaledStock, describeStock } from './stock.js';
 import { probeServer, post, myPid, ROLES } from './multi.js';
 
@@ -84,6 +84,7 @@ export function showMenu(scenarios) {
   function setMode(m, { animate = true } = {}) {
     mode = m;
     card.dataset.mode = m;
+    victimesMPAP(m === 'mpap');            // chaque mode a son aspect des victimes en 3D
     tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.mode === m)));
     startBtn.textContent = m === 'mpap' ? 'Lancer la projection' : 'Commencer l\'exercice';
     fillSelect();

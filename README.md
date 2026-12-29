@@ -64,7 +64,7 @@ De 15 à 150 victimes, tirées au hasard à chaque partie — ou rejouez exactem
 | Mode | Pour qui | Comment |
 |---|---|---|
 | **Jeu** | seul ou en binôme | terrain, chrono, renforts, bilan détaillé |
-| **MPAP** | un groupe, scène projetée | on discute chaque carte ensemble : gestes, tri, évolution à T+5, T+10… |
+| **MPAP** | un groupe, scène projetée | on discute chaque carte ensemble : gestes, tri, évolution à T+5, T+10… La FMA se remplit à côté, avec les constantes du moment choisi ; victimes en cartes par défaut |
 | **Multi** | une équipe SMUR sur 3 PC | médecin, infirmier, ambulancier en réseau local ; sac réparti entre les joueurs, l'écran du formateur voit tout en direct |
 
 **Mode réel** : plus aucune constante chiffrée sur les fiches — seulement ce qui se constate à mains nues (respiration comptée, pouls frappé ou filant, TRC, conscience). Les chiffres ne s'obtiennent qu'en mesurant.

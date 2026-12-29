@@ -57,7 +57,7 @@ export function createGCS(el, { state, isMine, onReprise }) {
         (l === 'V' && age < 5 ? VERBAL_ENFANT : lignes).map(([n, txt]) => `<tr class="${vu[l] && val[l] === n ? 'on' : ''}"><td>${n}</td><td>${txt}</td><td><i class="fma-box${vu[l] && val[l] === n ? ' on' : ''}"></i></td></tr>`).join('')
       }</tbody></table>`).join('')}</div>
       <div class="gcs-total"><span>E ${note('E')} + V ${note('V')} + M ${note('M')} =</span><strong>${vu.M ? val.gcs : '…'}<small>/15</small></strong></div>
-      <div class="gcs-pied">${m ? 'Examen en cours…' : `Relevé à ${formatTime(fait.t)}${fait.by ? ` (${fait.by})` : ''}${libre ? ' <button type="button" class="gcs-re">↻ Réévaluer</button>' : ''}`}</div>`;
+      <div class="gcs-pied">${m ? 'Examen en cours…' : state.mpap ? '' : `Relevé à ${formatTime(fait.t)}${fait.by ? ` (${fait.by})` : ''}${libre ? ' <button type="button" class="gcs-re">↻ Réévaluer</button>' : ''}`}</div>`;
   }
   return { open, close, refresh, isOpen: () => cur != null };
 }

@@ -85,6 +85,15 @@ export function startMeasure(state, v, k, who = {}, parallel = false) {
   return { ok: true, message: `${MEASURES[k].label} : mesure en cours (${wait} s)…`, end: m.end };
 }
 
+/** MPAP : relevé immédiat de l'état affiché (le temps ne passe pas) */
+export function readNow(state, v, k) {
+  const x = currentVitals(v);
+  const r = { k, t: state.clock.elapsedMs, by: null, text: readingText(k, x), ...(k === 'gcs' ? detailGCS(x) : {}) };
+  v.vitals = [...(v.vitals ?? []).filter((o) => o.k !== k), r];
+  logEvent(state, 'measure', { id: v.id, k, by: null, text: r.text });
+  return { ok: true, message: '' };
+}
+
 /**
  * Termine les mesures arrivées à échéance. stillThere(m, v) → false = l'auteur
  * s'est éloigné : la mesure est perdue. Retourne les relevés terminés.

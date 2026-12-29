@@ -83,7 +83,7 @@ export function assignTriage(state, id, category, judge, expected, by = null) {
   v.triageJudgement = judgement;
   v.triagedAt = state.clock.elapsedMs;
   v.triagedBy = by;
-  v.triageHistory.push({ t: v.triagedAt, category, expected: expected(v), judgement, by });
+  v.triageHistory.push({ t: v.triagedAt, category, expected: expected(v), judgement, by, ...(state.mpap ? { min: v.mpapT ?? 0 } : {}) });
   logEvent(state, 'triage', { id, category, judgement, by });
 }
 

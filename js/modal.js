@@ -228,7 +228,10 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     const b = e.target.closest('[data-evo]');
     if (!b || !current || !onEvoAt) return;
     const res = onEvoAt(current, Number(b.dataset.evo));
-    evoNote.textContent = res?.message ?? '';
+    evoNote.textContent = evoNote.title = res?.message ?? '';
+    gcs.close();
+    // ordinateur : l'aggravation s'affiche sur la carte ; le reste (« pas d'aggravation… ») passe en message
+    if (modal.classList.contains('sac-carte')) { toast.textContent = current.evo.seenStage && !/^Stabilisée/.test(evoNote.title) ? '' : evoNote.title; toast.classList.remove('warn'); }
     refresh();
   });
   function refreshMpap(v) {
@@ -239,6 +242,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
       b.disabled = !has;
     });
     if (!has) evoNote.textContent = 'Pas d\'évolution prévue pour cette victime.';
+    evoBox.title = has ? '' : evoNote.textContent;
     const st = v.evac?.state ?? 'none';
     pmaBtn.disabled = st === 'pma' || v.status === 'DEAD';
     pmaBtn.textContent = st === 'pma' ? '🏥 Au PMA' : '🏥 Envoyer au PMA';

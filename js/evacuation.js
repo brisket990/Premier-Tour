@@ -225,7 +225,8 @@ export function createEvacuation(state, scenario, plan, { onSupply } = {}) {
     if (e.state === 'pma') return { ok: false, message: 'Déjà au PMA.' };
     const i = queue.indexOf(v);
     if (i >= 0) queue.splice(i, 1);
-    Object.assign(e, { state: 'pma', mode: 'mpap', requestedAt: now() });
+    const ordre = 1 + state.victims.filter((x) => x.evac?.state === 'pma').length;      // n° patient PMA (sans chrono, l'heure ne les départage pas)
+    Object.assign(e, { state: 'pma', mode: 'mpap', requestedAt: now(), ordre });
     logEvent(state, 'evac', { id: v.id, mode: 'pma' });
     arrive(v, now());
     return { ok: true, message: 'Victime envoyée au PMA.' };

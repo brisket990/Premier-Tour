@@ -4,15 +4,22 @@
 //  « 3d »     : modèles 3D (Blender / MPFB)
 //  « cartes » : les cartes du jeu 2D, posées à plat sur le sol
 //  « pixel »  : les personnages dessinés (images/persos/), debout face à la caméra
+//  En MPAP : cartes par défaut, avec son propre choix mémorisé.
 //  Choix mémorisé dans ce navigateur ; menu Options, bouton du HUD ou touche V en jeu.
 
-const KEY = 'smur.victimes3d';
+let KEY = 'smur.victimes3d', defaut = '3d';
+/** Passe au choix du mode MPAP (cartes par défaut) ou du jeu (modèles 3D par défaut) */
+export function victimesMPAP(on) {
+  KEY = on ? 'smur.victimes3d.mpap' : 'smur.victimes3d';
+  defaut = on ? 'cartes' : '3d';
+  dispatchEvent(new CustomEvent('victimes3d', { detail: getVictimStyle() }));
+}
 export const STYLES = ['3d', 'cartes', 'pixel'];
 export const STYLE_LABEL = { '3d': '🧊 Modèles 3D', cartes: '🃏 Cartes', pixel: '👾 Personnages dessinés' };
 
 export function getVictimStyle() {
   try { const s = localStorage.getItem(KEY); if (STYLES.includes(s)) return s; } catch { /* navigation privée */ }
-  return '3d';
+  return defaut;
 }
 export function setVictimStyle(s) {
   if (!STYLES.includes(s)) return;
