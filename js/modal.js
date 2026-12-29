@@ -343,6 +343,9 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     rescPost.hidden = !!r;
     rescPost.disabled = !s.free || v.status === 'DEAD' || ['pma', 'transport', 'loading', 'walking'].includes(v.evac?.state);
     rescFree.hidden = !r;
+    // affiché à côté du bouton, dans le bandeau : combien sont libres, ou pourquoi c'est grisé
+    rescPost.dataset.info = v.status === 'DEAD' ? 'victime décédée' : ['pma', 'transport', 'loading', 'walking'].includes(v.evac?.state) ? 'victime évacuée'
+      : s.free ? `${s.free} libre${s.free > 1 ? 's' : ''}` : s.total ? 'tous occupés' : s.next ? `${s.next.org} dans ${Math.ceil(s.next.inMs / 60000)} min` : 'aucun sur place';
   }
 
   function refreshEvac(v) {
@@ -350,6 +353,11 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     const st = v.evac?.state ?? 'none';
     evacStatus.textContent = evac.statusText(v);
     evacStatus.title = evacStatus.textContent;
+    // sur la carte, la place est comptée : même information en plus court (texte complet en info-bulle)
+    if (modal.classList.contains('sac-carte')) {
+      evacStatus.textContent = evacStatus.title.replace(/^En attente de brancardage \((.+?) dans la file\)/, '🚑 $1 dans la file')
+        .replace(/ · premières équipes \(.*\) dans (.+)$/, ' · équipes dans $1').replace(' en route vers la victime', ' en route').replace(/ · équipe fatiguée.*$/, '').replace(' — ', ' : ');
+    }
     evacStatus.className = `evac-status s-${st}`;
     const free = st === 'none';
     const untriaged = !v.assignedTriage;
@@ -369,6 +377,15 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     evacPrio.textContent = prio ? '⚡ Prioritaire · retirer' : '⚡ Brancardage prioritaire';
     evacPrio.title = prio ? 'Mauvais clic ? Retire la priorité (la demande reste dans la file)' : 'Passe devant la file ; une seule priorité en attente par équipe (la plus ancienne saute) ; une équipe en route ailleurs est détournée';
     evacPrio.classList.toggle('on', prio);
+    // sur la carte (sous le choix de tri) : libellés courts, le geste habituel de ce tri mis en avant
+    const marche = v.assignedTriage === 'GREEN';
+    evacWalk.dataset.court = '🚶 À pied';
+    evacStretch.dataset.court = '🚑 Brancardage';
+    evacPrio.dataset.court = prio ? '⚡ Retirer' : '⚡ Prioritaire';
+    evacCancel.dataset.court = '↩ Annuler';
+    evacWalk.classList.toggle('principal', marche);
+    evacStretch.classList.toggle('principal', !marche);
+    $('evac-carte').classList.toggle('pret', free && !untriaged && needsEvac(v));
   }
 
   function showToast(res, key) {
@@ -500,7 +517,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
     clearTimeout(lectureT);
     lectureT = setTimeout(() => {
       modal.classList.remove('carte-dabord');           // la carte rejoint sa place…
-      lectureT = setTimeout(() => { lecture = false; if (current) refresh(); }, 450);     // … puis la FMA s'éclaire et s'écrit
+      lectureT = setTimeout(() => { lecture = false; if (current) refresh(); }, 1050);     // … puis la FMA s'éclaire et s'écrit
     }, ms);
   }
   function stopLecture() { clearTimeout(lectureT); lecture = false; modal.classList.remove('carte-dabord', 'fma-ombre'); }
@@ -648,7 +665,7 @@ export function createModal({ state, evac, onEvac, onSinus, rescuers, onRescuer,
   function requestClose(apres) {
     if (!current) return;
     if (blinkTimer || !needsEvac(current)) { stopBlink(); close(); apres?.(); return; }
-    const els = [...document.querySelectorAll('#victim-modal .care-sec[data-sec="evac"], #victim-modal .care-tabs [data-sec="evac"]')];
+    const els = [...document.querySelectorAll('#evac-carte, #victim-modal .care-sec[data-sec="evac"], #victim-modal .care-tabs [data-sec="evac"]')];
     els.forEach((el) => { el.classList.remove('evac-blink'); void el.offsetWidth; el.classList.add('evac-blink'); });
     blinkTimer = setTimeout(() => { stopBlink(); close(); apres?.(); }, 1000);
   }

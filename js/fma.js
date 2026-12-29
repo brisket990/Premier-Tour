@@ -124,7 +124,7 @@ function html(d, canPose) {
     d.sinus ? autocollant(d.sinus) : sticker && canPose ? '<button type="button" class="fma-pose">🏷 Poser le bracelet</button>' : ''}</div></div>`;
   const ua = d.tri === 'RED', ur = d.tri === 'YELLOW';
   return `<div class="fma-page${d.tri === null ? ' a-trier' : ''}">
-    <button type="button" class="fma-coin g${now(d) === 'YELLOW' ? ' on' : ''}" data-act="tri:YELLOW" title="Trier UR">UR</button><button type="button" class="fma-coin r${now(d) === 'RED' ? ' on' : ''}" data-act="tri:RED" title="Trier UA">UA</button>
+    <button type="button" class="fma-coin g${coin(d, 'YELLOW', 'RED')}" aria-label="UR" data-act="tri:YELLOW" title="Trier UR">UR</button><button type="button" class="fma-coin r${coin(d, 'RED', 'YELLOW')}" aria-label="UA" data-act="tri:RED" title="Trier UA">UA</button>
     <h4 class="fma-titre">Fiche médicale de l'avant</h4>
     <h5>État civil</h5>
     <div class="fma-r">Nom :${enc('', '')}Prénom :${enc('', '')}</div>
@@ -159,10 +159,12 @@ function html(d, canPose) {
   </div>`;
 }
 const now = (d) => d.tri2 ?? d.tri;
+// coin du tri choisi : en couleur ; l'autre, entre UR et UA : plié, comme sur la fiche papier
+const coin = (d, le, autre) => (now(d) === le ? ' on' : now(d) === autre ? ' plie' : '');
 
 /** Pilote le volet FMA de la fenêtre victime */
 export function createFMA(el, { state, onTriage, onSinus, onMeasure, onGarrot }) {
-  let key = '', cur = null;      // cur : victime affichée, carte retournée
+  let key = '', triVu, cur = null;      // cur : victime affichée, carte retournée
   const lus = new Map();          // victime → ce qui était déjà écrit : seul le nouveau s'écrit sous nos yeux
   el.addEventListener('click', (e) => {
     if (!cur) return;
@@ -193,10 +195,13 @@ export function createFMA(el, { state, onTriage, onSinus, onMeasure, onGarrot })
     const k = `${v.id}|${ready}|${JSON.stringify(d)}`;
     if (k === key) return;
     const autre = !key.startsWith(`${v.id}|`);
+    const change = !autre && now(d) !== triVu;      // tri choisi sous nos yeux : on voit le coin se plier
+    triVu = now(d);
     key = k;
     const top = el.scrollTop;
     el.innerHTML = html(d, ready && !!onSinus && v.status !== 'DEAD');
     el.scrollTop = autre ? 0 : top;
+    if (change) el.querySelector('.fma-coin.plie')?.classList.add('anim');
     if (!ready) return;
     const deja = lus.get(v.id) ?? new Set();
     let i = 0, dernier = null;

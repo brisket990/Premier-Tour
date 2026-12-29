@@ -34,7 +34,8 @@ export function createSac({ modal, fma, careBox, posBox, toast }) {
   const bSac = outils.querySelector('[data-tiroir="sac"]'), bPos = outils.querySelector('[data-tiroir="pos"]');
   const T = { sac: $('tiroir-sac'), pos: $('tiroir-pos') };
   // place d'origine de chaque élément déplacé
-  const chez = [[careBox, T.sac], [posBox, T.pos], [toast, outils.parentNode]].map(([e, ici]) => ({ e, ici, parent: e.parentNode, suite: e.nextSibling }));
+  const evac = $('evac-carte');
+  const chez = [[careBox, T.sac], [posBox, T.pos], [toast, outils.parentNode], [$('evac-bloc'), evac]].map(([e, ici]) => ({ e, ici, parent: e.parentNode, suite: e.nextSibling }));
   let surCarte = false, minuteur = null;
   bSac.innerHTML = `${SAC}<span>Sac</span>`;
 
@@ -62,7 +63,7 @@ export function createSac({ modal, fma, careBox, posBox, toast }) {
       surCarte = veut;
       for (const c of chez) { if (veut) c.ici.append(c.e); else c.parent.insertBefore(c.e, c.suite); }
       modal.classList.toggle('sac-carte', veut);
-      outils.hidden = !veut;
+      outils.hidden = evac.hidden = !veut;
       fermer();
     }
     if (!veut) return;
